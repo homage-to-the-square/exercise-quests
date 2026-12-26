@@ -193,6 +193,7 @@ function viewToday() {
   <section class="band"><div class="row" style="justify-content:space-between"><div><h2>${isT ? "Today's quests" : 'Quests'}</h2>${left.length ? `<small>About ${Math.max(1, Math.round(left.reduce((a, i) => a + session(EX[i], goal(EX[i], cur)), 0) / 60))} min to go</small>` : ''}</div><span class="row">${left.length ? `<button data-light>${p.light ? 'Back to full targets' : 'Make it lighter'}</button><button data-shuffle>Shuffle</button>` : ''}</span></div>
     ${!p.light && left.length && (c.energy <= 2 || c.sore >= 4) ? '<p style="margin-top:12px">You logged low energy or high soreness. A lighter day still keeps your streak.</p>' : ''}
     ${settings().goals.length ? '' : '<p style="margin-top:12px"><a href="#tree">Pick a questline in the skill tree</a> to work toward something big.</p>'}
+    ${warmCard(cur, left, p.ids)}
     <ul class="quests">${p.ids.concat(extra).map(card).join('')}</ul></section>
   <section class="band"><h2>Quick check-in</h2><form id="checkin" class="two">
     <div class="fields"><fieldset><legend>Energy, from 1 (drained) to 5 (great)</legend>${picks('energy', [1, 2, 3, 4, 5].map(i => [i, i]), c.energy)}</fieldset><fieldset><legend>Soreness, from 1 (none) to 5 (very sore)</legend>${picks('sore', [1, 2, 3, 4, 5].map(i => [i, i]), c.sore)}</fieldset><label>Sleep, hours<input id="sleep" type="number" inputmode="decimal" min="0" max="24" step="any" value="${esc(c.sleep)}"></label></div>
@@ -284,7 +285,7 @@ let P = null, ticker = 0, lock = null;
 function openPlayer(id) {
   clearInterval(ticker); const ex = EX[id], day = app.dataset.v === 'today' ? cur : today();   // only Today can log to a past day
   P = { ex, day, n: H.days[day]?.q[id]?.target || goal(ex, day), kg: H.days[day]?.q[id]?.w || weightGoal(ex, day), round: 0, phase: 'ready' };
-  drawPlayer(true); dlg.showModal(); dlg.scrollTop = 0; animateFigures();
+  drawPlayer(true); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; animateFigures();
 }
 const clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s;
 function drawPlayer(full) {
@@ -299,7 +300,7 @@ function drawPlayer(full) {
     finish: `<h2>How did that feel?</h2><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div>`,
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
-  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px"><b>Warm up for five minutes first.</b> Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
+  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
   const had = $('#work').contains(document.activeElement) && sig(document.activeElement);
   $('#work').innerHTML = work; if (had) ($(had, $('#work')) || $('#work .go, #work button'))?.focus();
   showCount();
@@ -319,12 +320,12 @@ function tick() {
 }
 function afterRest() { clearInterval(ticker); if (P.ex.unit === 'reps') { P.phase = 'ready'; drawPlayer(); } else run('lead', 3); }
 function setDone() { clearInterval(ticker); P.left = null; P.round++; if (P.round >= rounds(P.ex)) { P.phase = 'finish'; drawPlayer(); } else run('rest', P.ex.side && P.round % 2 ? 8 : P.ex.rest || 25); }
-function stopPlayer() { clearInterval(ticker); P = null; lock?.release?.().catch(() => {}); lock = null; dlg.innerHTML = ''; document.body.append($('#toast') || toastEl); render(); }
+function stopPlayer() { clearInterval(ticker); P = W = null; lock?.release?.().catch(() => {}); lock = null; dlg.innerHTML = ''; document.body.append($('#toast') || toastEl); render(); }
 const toastEl = $('#toast');
 // The close event arrives late; ignore it if another exercise has already been opened.
 dlg.addEventListener('close', () => { if (!dlg.open) stopPlayer(); });
 dlg.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b || !P) return;
+  const b = e.target.closest('button'); if (b?.dataset.w) return warmClick(b.dataset.w); if (!b || !P) return;
   if (b.dataset.adj) { P.n = Math.max(1, P.n + +b.dataset.adj); return drawPlayer(); }
   if (b.dataset.feel) { const { day, ex, n, kg } = P; if (ex.load && !$('#qw').checkValidity()) return toast('Please enter a valid weight'); document.body.append(toastEl); dlg.close(); return complete(day, ex.id, b.dataset.feel, n, kg); }
   switch (b.dataset.p) {
@@ -378,6 +379,7 @@ app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (treeClick(d)) return;
   if (d.open) openPlayer(d.open);
+  else if ('warm' in d) { const q = H.days[cur]?.q || {}, ids = plan(cur).ids; openWarm(drillsFor(ids.filter(i => !q[i]), placeOf(cur), ids), cur); }
   else if (d.check) H.days[cur]?.q[d.check] ? undo(cur, d.check) : complete(cur, d.check, null, goal(EX[d.check], cur), weightGoal(EX[d.check], cur));
   else if (d.day) { cur = shift(cur, +d.day); if (cur > today()) cur = today(); render(); }
   else if (d.swap) { const p = plan(cur), alt = ranked(EX[d.swap].pat || EX[d.swap].cat, cur, Math.random()).find(x => !p.ids.includes(x.id)); if (!alt) return toast('No other move of this type fits your setup'); Store.put(cur, 'plan', { ...p, ids: p.ids.map(i => i === d.swap ? alt.id : i) }); }

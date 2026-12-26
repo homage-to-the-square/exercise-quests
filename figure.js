@@ -18,8 +18,10 @@ function mix(p, q, t) {
   for (const k in P) out[k] = m(P[k], Q[k]);
   return out;
 }
+// Two poses go back and forth. More than two form a loop.
+function poseAt(ex, t) { const p = ex.pose, n = p.length, k = t * n; return n === 2 ? mix(p[0], p[1], t) : mix(p[Math.floor(k) % n], p[(Math.floor(k) + 1) % n], k % 1); }
 function figureInner(ex, t, kit) {
-  const o = mix(ex.pose[0], ex.pose[1], t), n = v => v.toFixed(1), P = p => n(p[0]) + ' ' + n(p[1]);
+  const o = poseAt(ex, t), n = v => v.toFixed(1), P = p => n(p[0]) + ' ' + n(p[1]);
   const u = [Math.sin(rad(o.a)), -Math.cos(rad(o.a))], neck = [o.h[0] + u[0] * TORSO * o.l, o.h[1] + u[1] * TORSO * o.l];
   const mid = [(o.h[0] + neck[0]) / 2 + u[1] * o.c * 2, (o.h[1] + neck[1]) / 2 - u[0] * o.c * 2];
   const head = [neck[0] + Math.sin(rad(o.H)) * 17, neck[1] - Math.cos(rad(o.H)) * 17];
@@ -48,14 +50,14 @@ let raf = 0;
 // Animate every [data-anim] element on screen; with reduced motion, show start and finish instead.
 function animateFigures() {
   cancelAnimationFrame(raf);
-  const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) })), both = settings().views === 2;
+  const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) || DRILLS[el.dataset.anim] })), both = settings().views === 2;
   for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
   if (still.matches || !list.length) return;
   const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i ? cornerInner : figureInner }))), t0 = performance.now();
   const tick = now => {
     for (const { svg, ex, draw } of svgs) {
-      const c = -Math.cos((now - t0) / 1000 / (ex.sp || 2.6) * 2 * Math.PI), k = Math.max(-1, Math.min(1, c * 1.25));
-      svg.innerHTML = draw(ex, (Math.sin(k * Math.PI / 2) + 1) / 2);
+      const at = Math.max(0, now - t0) / 1000 / (ex.sp || 2.6), c = -Math.cos(at * 2 * Math.PI), k = Math.max(-1, Math.min(1, c * 1.25));
+      svg.innerHTML = draw(ex, ex.pose.length > 2 ? at % 1 : (Math.sin(k * Math.PI / 2) + 1) / 2);
     }
     raf = requestAnimationFrame(tick);
   };

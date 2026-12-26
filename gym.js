@@ -95,10 +95,10 @@ EXERCISES.push(
     watch: 'Do not drop your elbows onto the floor.', easier: 'Press one light dumbbell with both hands.', harder: 'Pause for a second with your arms on the floor.', pose: [{ h: [122, 146], a: -88, f: [[158, 154], [160, 154]], d: [[78, 98], [80, 98]], t: 90 }, { h: [122, 146], a: -88, f: [[158, 154], [160, 154]], d: [[88, 126], [90, 126]], t: 90 }] },
 
   { id: 'walkrun', name: 'Walk/run intervals', cat: 'cardio', skill: 1, unit: 'sec', sets: 5, rest: 100, base: [60, 90, 120], step: 15, avoid: ['knees', 'impact'], works: 'Heart, legs and getting shins and calves used to running', sp: .7,
-    how: ['Walk briskly for five minutes to warm up.', 'Run for the time shown, slowly enough to talk.', 'Walk for 90 seconds to two minutes, then repeat.', 'Walk for five minutes to finish.'],
+    how: ['Warm up with the easy walk below.', 'Run for the time shown, slowly enough to talk.', 'Walk for 90 seconds to two minutes, then repeat.', 'Walk for five minutes to finish.'],
     watch: 'Most people start too fast. Slow down before you cut the run short, and stop for sharp or worsening pain.', easier: 'Make each run 30 seconds, or walk fast instead.', harder: 'Shorten the walk breaks to one minute.', pose: RUN },
   { id: 'run', name: 'Easy run', cat: 'cardio', skill: 1, unit: 'min', sets: 1, base: [8, 12, 20], step: 2, grow: 1.1, avoid: ['knees', 'impact'], works: 'Heart, lungs and leg endurance', sp: .7,
-    how: ['Walk briskly for five minutes first.', 'Settle into a pace where you can speak in sentences.', 'Take short, quick, quiet steps.', 'Walk for five minutes to cool down.'],
+    how: ['Warm up with the easy walk below.', 'Settle into a pace where you can speak in sentences.', 'Take short, quick, quiet steps.', 'Walk for five minutes to cool down.'],
     watch: 'Take a rest day between runs, and lengthen only one run a week.', easier: 'Add a one-minute walk break every five minutes.', harder: 'Run the last five minutes slightly faster.', pose: RUN },
   { id: 'rope', name: 'Jump rope rounds', cat: 'cardio', skill: 1, unit: 'sec', sets: 5, rest: 45, base: [20, 30, 45], step: 5, hold: 'rope', avoid: ['knees', 'impact'], works: 'Heart, calves and coordination', sp: .5,
     how: ['Stand tall with your elbows close to your ribs.', 'Turn the rope with your wrists, not your arms.', 'Hop just high enough to clear it.', 'Land softly on the balls of your feet with your knees slightly bent.'],

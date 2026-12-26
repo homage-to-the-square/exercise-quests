@@ -7,6 +7,7 @@ const WIDE = {
   bridge: [19, 12, 40], hipthrust: [22, 14, 30], blockbridge: [19, 12, 40], fullbridge: [17, 13, 5], fold: [11, 8], downdog: [16, 11], cobra: [15, 7, 5], child: [13, 14, 10, 40], boxing: [6, 11, 10], oneleg: [46, 5], hinge: [30, 5], split: [13, 3], lowlunge: [6, 7], halfsplit: [14, 6], splitblock: [17, 3], lunge: [4, 8],
   hang: [20, 5], negpull: [21, 5, 35], pullup: [21, 5, 35], c2b: [23, 5, 35], kneeraise: [20, 5], legraise: [20, 4], tucklever: [18, 5], lever: [18, 4], bardip: [20, 5, 20], negmu: [20, 5, 25], muscleup: [20, 5, 25], lsit: [18, 4, 5], hollow: [10, 4],
   boxpike: [17, 8], wallwalk: [17, 6], wallhold: [17, 5], toepull: [17, 5], handstand: [16, 4], wristprep: [13, 9, 0],
+  hiphinge: [15, 9, 60], legswings: [15, 6, 60], anklerocks: [15, 8, 60], armcircles: [15, 7], scappush: [16, 8], easyhang: [20, 6],
   bench: [27, 17, 60, 15], floorpress: [22, 14, 50, 10], dbpress: [18, 11, 55], pulldown: [29, 13, 55], cablerow: [6, 9, 15], bandrow: [8, 6, 15], curl: [16, 10, 0], pushdown: [7, 10, 0], dbrow: [15, 10, 15], rdl: [13, 10, 0], deadlift: [18, 10, 0, 12], legpress: [20, 13, 10, 25], rower: [7, 8, 15, 15], bike: [16, 7, 15, 5], stepup: [15, 8], blockfold: [12, 8],
 };
 const SIDE_ON = ['sideplank', 'flaglean', 'tuckflag', 'onelegflag', 'straddleflag', 'flag'];   // chest faces the side camera
@@ -24,7 +25,7 @@ function bend(A, B, len, pole) {
   return { j: v3.add(v3.add(A, dir, d / 2), p, h), end: v3.add(A, dir, d) };
 }
 function body(ex, t) {
-  const o = mix(ex.pose[0], ex.pose[1], t), front = o.k[0] !== o.k[1], side = SIDE_ON.includes(ex.id), [hw, fw, ef, kf] = WIDE_DEFAULT.map((v, i) => WIDE[ex.id]?.[i] ?? v);
+  const o = poseAt(ex, t), front = o.k[0] !== o.k[1], side = SIDE_ON.includes(ex.id), [hw, fw, ef, kf] = WIDE_DEFAULT.map((v, i) => WIDE[ex.id]?.[i] ?? v);
   const sin = Math.sin(rad(o.a)), cos = Math.cos(rad(o.a)), lerp = (a, b) => a + (b - a) * t, S = i => i ? -1 : 1;
   const P = {};
   if (front) {
@@ -70,7 +71,8 @@ function cornerInner(ex, t) {
   // furniture: behind everything except the parts that are farther from the camera than it is
   const [kind, x, y, w] = ex.prop || [], back = [], block = (x0, x1, y0, z0, z1) => poly('wall', [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]]) + poly('wall dim', [[x0, y0, z1], [x1, y0, z1], [x1, 160, z1], [x0, 160, z1]]) + poly('wall dimmer', [[x1, y0, z1], [x1, y0, z0], [x1, 160, z0], [x1, 160, z1]]);
   let mine = null;
-  if (kind === 'wall') back.push(poly('wall', [[x + 12, -50, 52], [x + 12, -50, -52], [x + 12, 160, -52], [x + 12, 160, 52]]));
+  if (kind === 'wall' && x > 120) put(1e3, `<path class="solid glass" d="${line([x, 5, 40], [x, 5, -40], [x, 160, -40], [x, 160, 40])}Z"/>`, 999);
+  else if (kind === 'wall') back.push(poly('wall', [[x + 12, -50, 52], [x + 12, -50, -52], [x + 12, 160, -52], [x + 12, 160, 52]]));
   if (kind === 'bar') for (const s of [-1, 1]) back.push(`<path class="post" d="${line([x, y, 44 * s], [x, 160, 44 * s])}"/>`);
   if (kind === 'bar') put(depth(m) + 1.5, rod([x, y, 0], 44, 'rail'), x);
   if (kind === 'pole') put(depth([x, 90, 0]) - 30, `<path class="pole" d="${line([x, -40, 0], [x, 160, 0])}"/>`, x);
@@ -84,7 +86,7 @@ function cornerInner(ex, t) {
 const frames = {};
 function frame(ex) {
   return frames[ex.id] ||= (() => {
-    const ps = [0, .5, 1].flatMap(t => { const b = body(ex, t); return [b.head, b.hip, b.neck, ...b.arms.flatMap(a => [a.j, a.end]), ...b.legs.flatMap(l => [l.j, l.end])]; }), [kind, x, y, w] = ex.prop || [];
+    const ps = [0, .25, .5, .75, 1].flatMap(t => { const b = body(ex, t); return [b.head, b.hip, b.neck, ...b.arms.flatMap(a => [a.j, a.end]), ...b.legs.flatMap(l => [l.j, l.end])]; }), [kind, x, y, w] = ex.prop || [];
     if (kind === 'box') for (const X of [x, x + w]) for (const Z of [-20, 20]) ps.push([X, y, Z], [X, 160, Z]);
     if (kind === 'bar') ps.push([x, y, 44], [x, y, -44], [x, 160, 44], [x, 160, -44]);
     if (kind === 'pole') ps.push([x, 30, 0], [x, 160, 0]);

@@ -35,10 +35,14 @@ const KIDS = {}; for (const id in TREE) for (const p of TREE[id][3]) (KIDS[p] ||
 const SHORT = { floorpress: 'Floor press', pushdown: 'Pushdown', bench: 'Bench', dbpress: 'Shoulder press', lateral: 'Lateral raise', dbrow: 'Row', curl: 'Curl', pulldown: 'Pulldown', gobletsquat: 'Goblet squat', legpress: 'Leg press', backsquat: 'Squat', rdl: 'Romanian deadlift', deadlift: 'Deadlift', hipthrust: 'Hip thrust' };
 
 const emptyBar = (ex, lb = imperial()) => !ex.bar ? 0 : lb ? 45 / 2.2046226 : 20;
+// The nearest weight that exists, in kg.
+function roundLoad(ex, kg, lb = imperial()) {
+  const one = ex.hold === 'each' || ex.hold === 'one', step = lb ? (one ? 2.5 : 5) : one ? 1 : 2.5, k = lb ? 2.2046226 : 1, min = emptyBar(ex, lb) * k || step;
+  return Math.max(min, Math.round(kg * k / step) * step) / k;
+}
 // Weight target in kg, rounded to a size that exists, or null until body weight and target set are chosen.
 function loadGoal(id, s = settings()) {
   const w = TREE[id][4]?.w, ex = exOf(id); if (!w || !s.bw || !s.scale) return null;
-  const one = ex.hold === 'each' || ex.hold === 'one', lb = s.units === 'imperial', step = lb ? (one ? 2.5 : 5) : one ? 1 : 2.5, k = lb ? 2.2046226 : 1, min = emptyBar(ex, lb) * k || step;
-  return Math.max(min, Math.round(s.bw * w[s.scale === 'low' ? 1 : 0] * k / step) * step) / k;
+  return roundLoad(ex, s.bw * w[s.scale === 'low' ? 1 : 0], s.units === 'imperial');
 }
 const nodeName = id => { const o = TREE[id][4], kg = loadGoal(id); return QUESTS[id]?.name || o?.name || (o ? `${SHORT[o.ex]} ${kg ? showW(kg) + '\u00a0' + uW() : o.w[settings().scale === 'low' ? 1 : 0] + '× body'}` : EX[id].name); };
