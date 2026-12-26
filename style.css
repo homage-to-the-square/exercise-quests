@@ -59,6 +59,8 @@ summary{min-height:44px;font-weight:600;cursor:pointer;padding-block:10px}
 dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
 dialog .hero .band{display:block;max-width:760px;padding-block:12px}dialog .stage{max-width:520px;margin:auto}dialog .band{max-width:760px}
 .count{font-size:clamp(60px,16vw,92px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.work{text-align:center;display:grid;gap:14px;justify-items:center}.work .row{justify-content:center}
+#sets{margin:8px 0;font-weight:600;max-width:65ch}
+dialog #toast{bottom:calc(12px + env(safe-area-inset-bottom))}
 .dots{display:flex;gap:8px}.dots i{width:16px;height:16px;border-radius:50%;border:3px solid var(--ink)}.dots .on{background:var(--ink)}
 ol.how{margin:12px 0 22px;padding-inline-start:24px}ol.how li{padding:4px 0 4px 6px}ol.how li::marker{font-weight:800;color:var(--hot)}.tips{display:grid;gap:14px}
 #toast{position:fixed;z-index:9;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:90vw}#toast.on{opacity:1;transform:translate(-50%,0)}

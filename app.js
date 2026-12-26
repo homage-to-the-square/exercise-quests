@@ -149,12 +149,12 @@ function weightGoal(ex, day) {
   return Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
 }
 function complete(day, id, feel, n, w) {
-  const before = H.level, had = H.mastered, was = !!H.days[day]?.q[id];
+  const before = H.level, had = H.mastered, was = H.days[day]?.q[id];
   const p = plan(day), ex = EX[id];
   if (!H.days[day]?.plan) Store.put(day, 'plan', p, true);
   Store.put(day, 'q:' + id, { done: true, feel: feel || null, target: n, sets: ex.sets, secs: Math.round(seconds(ex, n)), light: p.light || undefined, w: w || undefined });
   if (cheer(had, ex)) return;
-  if (was) return toast('Updated');
+  if (was) { if (was.feel || !toastEl.className) toast('Updated'); return; }   // a first rating leaves the message for finishing on screen
   const all = p.ids.every(i => H.days[day].q[i]);
   if (H.level > before) { party(); toast(`Level ${H.level}!` + (KITS.some(k => k[1] === H.level) ? ' New shirt unlocked in Setup.' : '')); }
   else if (all && p.ids.includes(id)) { party(); toast('All quests done. +50 XP'); }
@@ -170,7 +170,7 @@ function undo(day, id) { Store.put(day, 'q:' + id, { done: false }); toast('Mark
 
 /* ---------- small effects ---------- */
 let tt; function toast(m) { const t = $('#toast'); (dlg.open ? dlg : document.body).append(t); t.textContent = m; t.className = 'on'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 2800); }
-function party() { if (still.matches) return; for (let i = 0; i < 50; i++) { const b = document.createElement('i'); b.className = 'bit'; b.style.cssText = `left:${Math.random() * 100}%;background:${KITS[i % 5][0]};--x:${Math.random() * 160 - 80}px;animation-delay:${Math.random() * .5}s`; document.body.append(b); setTimeout(() => b.remove(), 2600); } }
+function party() { if (still.matches) return; for (let i = 0; i < 50; i++) { const b = document.createElement('i'); b.className = 'bit'; b.style.cssText = `left:${Math.random() * 100}%;background:${KITS[i % 5][0]};--x:${Math.random() * 160 - 80}px;animation-delay:${Math.random() * .5}s`; (dlg.open ? dlg : document.body).append(b); setTimeout(() => b.remove(), 2600); } }
 let audio; function beep(f = 660, ms = 140) { if (!settings().sound) return; try { audio ||= new AudioContext(); audio.resume(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.18, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + ms / 1000); o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch {} }
 
 /* ---------- today ---------- */
@@ -291,20 +291,25 @@ function openPlayer(id) {
   drawPlayer(true); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; animateFigures();
 }
 const clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s;
+// The quest in words, for the top of the player and its instructions.
+const inWords = (ex, n, kg) => `${ex.sets} set${ex.sets > 1 ? 's' : ''} of ${n} ${{ reps: 'rep', sec: 'second', min: 'minute' }[ex.unit]}${n === 1 ? '' : 's'}${ex.side ? ' on each side' : ''}${withW(ex, kg)}`;
+const howMany = (ex, n, kg) => { const r = ex.rest || 25; return `Do ${inWords(ex, n, kg)}.${ex.side && ex.sets > 1 ? ' Left and then right counts as one set.' : ''}${ex.sets > 1 ? ` Rest ${r < 90 || r % 30 ? r + ' seconds' : r / 60 + ' minutes'} between sets.` : ''}`; };
 function drawPlayer(full) {
-  const { ex, n, round, phase } = P, R = rounds(ex), timed = ex.unit !== 'reps', side = ex.side ? (round % 2 ? 'Right side. ' : 'Left side. ') : '', nd = Math.abs(ex.step);
+  const { ex, n, round, phase } = P, R = rounds(ex), timed = ex.unit !== 'reps', side = ex.side ? (round % 2 ? ', right side' : ', left side') : '', set = `et ${Math.min(ex.side ? (round >> 1) + 1 : round + 1, ex.sets)} of ${ex.sets}${side}`, nd = Math.abs(ex.step);
   const secs = ex.unit === 'min' ? n * 60 : n;
-  const label = `${side}${R > 1 ? `Round ${Math.min(round + 1, R)} of ${R}` : ''}`;
+  const label = 'S' + set, done = H.days[P.day]?.q[ex.id];
   const body = {
     ready: `<p>${label}</p><div class="count">${timed ? clock(secs) : n}</div><p>${timed ? (secs >= 60 ? 'minutes' : 'seconds') : ex.load ? `reps${P.kg ? withW(ex, P.kg) : '. Pick a weight you could lift about 12 times'}` : 'reps, at your own pace'}</p>${round ? '' : `<div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>`}<button class="go big" data-p="${timed ? 'start' : 'setdone'}">${timed ? 'Start timer' : 'Set done'}</button>`,
     lead: `<p>${label}</p><div class="count" data-count></div><p>Get into position</p><button data-p="stop">Cancel</button>`,
     work: `<p>${label}</p><div class="count" data-count></div><p>Keep breathing</p><div class="row"><button data-p="pause">${P.left ? 'Resume' : 'Pause'}</button><button data-p="setdone">Finish set</button></div>`,
-    rest: `<p>${side}Up next: round ${round + 1} of ${R}</p><div class="count" data-count></div><p>${ex.side && round % 2 ? 'Change sides' : 'Rest'}</p><button class="go" data-p="skip">Skip rest</button>`,
-    finish: `<h2>How did that feel?</h2><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div>`,
+    rest: `<p>Up next: s${set}</p><div class="count" data-count></div><p>${ex.side && round % 2 ? 'Change sides' : 'Rest'}</p><button class="go" data-p="skip">Skip rest</button>`,
+    finish: `<h2>Quest done ✓</h2><h3>How did that feel?</h3><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div><button class="plain" data-p="back">Back to quests without rating</button>`,
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
   dlg.classList.toggle('busy', P.phase !== 'ready' || P.round > 0);
-  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
+  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><p id="quest"></p><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><p id="sets"></p><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
+  const text = inWords(ex, n, P.kg);
+  $('#quest').textContent = (done ? 'Done ✓ ' : plan(P.day).ids.includes(ex.id) ? (P.day === today() ? 'Today\'s quest: ' : 'Quest: ') : '') + text + '.'; $('#sets').textContent = howMany(ex, n, P.kg);
   const had = $('#work').contains(document.activeElement) && sig(document.activeElement);
   $('#work').innerHTML = work; if (had) ($(had, $('#work')) || $('#work .go, #work button'))?.focus();
   showCount();
@@ -323,17 +328,27 @@ function tick() {
   else afterRest();
 }
 function afterRest() { clearInterval(ticker); if (P.ex.unit === 'reps') { P.phase = 'ready'; drawPlayer(); } else run('lead', 3); }
-function setDone() { clearInterval(ticker); P.left = null; P.round++; if (P.round >= rounds(P.ex)) { P.phase = 'finish'; drawPlayer(); } else run('rest', P.ex.side && P.round % 2 ? 8 : P.ex.rest || 25); }
+function setDone() { clearInterval(ticker); P.left = null; P.round++; if (P.round >= rounds(P.ex)) { P.phase = 'finish'; const { day, ex, n, kg } = P; if (!H.days[day]?.q[ex.id]) complete(day, ex.id, null, n, kg); drawPlayer(); } else run('rest', P.ex.side && P.round % 2 ? 8 : P.ex.rest || 25); }
 function stopPlayer() { clearInterval(ticker); P = W = null; lock?.release?.().catch(() => {}); lock = null; dlg.innerHTML = ''; document.body.append($('#toast') || toastEl); render(); }
+// After the last set: save the rating, or without one any changes to a quest that has none yet, and show the finished quest on Today.
+function finishQuest(feel) {
+  const { day, ex, n, kg } = P, q = H.days[day]?.q[ex.id]; if (ex.load && !$('#qw').checkValidity()) return toast('Please enter a valid weight');
+  document.body.append(toastEl, ...dlg.querySelectorAll('.bit')); dlg.close();
+  cur = day; if (!['', '#today'].includes(location.hash)) location.hash = 'today';
+  if (feel || !q || !q.feel && (q.target !== n || (q.w || null) !== (kg || null))) complete(day, ex.id, feel, n, kg);
+  render(); $(`.quests [data-open="${ex.id}"]`)?.closest('li').scrollIntoView({ block: 'center' });
+}
 const toastEl = $('#toast');
 // The close event arrives late; ignore it if another exercise has already been opened.
 dlg.addEventListener('close', () => { if (!dlg.open) stopPlayer(); });
+dlg.addEventListener('cancel', e => { if (P?.phase === 'finish') { e.preventDefault(); finishQuest(); } });   // Escape or Back on a phone
 dlg.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (b?.dataset.w) return warmClick(b.dataset.w); if (!b || !P) return;
   if (b.dataset.adj) { P.n = Math.max(1, P.n + +b.dataset.adj); return drawPlayer(); }
-  if (b.dataset.feel) { const { day, ex, n, kg } = P; if (ex.load && !$('#qw').checkValidity()) return toast('Please enter a valid weight'); document.body.append(toastEl); dlg.close(); return complete(day, ex.id, b.dataset.feel, n, kg); }
+  if (b.dataset.feel) return finishQuest(b.dataset.feel);
   switch (b.dataset.p) {
-    case 'close': document.body.append(toastEl); return dlg.close();
+    case 'back': return finishQuest();
+    case 'close': if (P.phase === 'finish') return finishQuest(); document.body.append(toastEl); return dlg.close();
     case 'start': beep(520); run('lead', 3); try { lock ||= await navigator.wakeLock?.request('screen'); if (!P) { lock?.release(); lock = null; } } catch {} return;
     case 'stop': clearInterval(ticker); P.phase = 'ready'; return drawPlayer();
     case 'pause': if (P.left != null) { P.end = Date.now() + P.left * 1000; P.left = null; } else P.left = remaining(); return drawPlayer();
