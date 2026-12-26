@@ -10,7 +10,7 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const nice = (s, o = { weekday: 'long', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString(undefined, o);
 
 /* ---------- settings ---------- */
-const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'metric', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, scale: null, views: 2 };
+const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'imperial', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, scale: null, views: 2 };
 // Each setting is its own entry, so two devices changing different settings never undo each other.
 let kept = null;   // read once per data change
 const settings = () => kept ||= Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
@@ -270,7 +270,7 @@ function viewSetup() {
     <fieldset><legend>My gym also has</legend><small>Machines, weights, mats, a bar and benches are assumed.</small>${picks('gym', [['pole', GEAR.pole]], s.gym, 'checkbox')}</fieldset>
     <fieldset><legend>Go easy on</legend>${picks('avoid', [['knees', 'Knees'], ['wrists', 'Wrists'], ['shoulders', 'Shoulders'], ['back', 'Lower back'], ['impact', 'No jumping']], s.avoid, 'checkbox')}</fieldset>
     <fieldset><legend>Also track</legend><small>Toe reach and waist appear when you start a split or visible abs questline.</small>${picks('track', [['weight', 'Body weight']], s.track, 'checkbox')}</fieldset>
-    <fieldset><legend>Units</legend>${picks('units', [['metric', 'kg and cm'], ['imperial', 'lb and in']], s.units)}</fieldset>
+    <fieldset><legend>Units</legend>${picks('units', [['imperial', 'lb and in'], ['metric', 'kg and cm']], s.units)}</fieldset>
     <fieldset><legend>Exercise animations</legend>${picks('views', [[2, 'Two angles'], [1, 'One angle']], s.views)}</fieldset>
     <fieldset><legend>Timer sounds</legend>${picks('sound', [['on', 'On'], ['off', 'Off']], s.sound ? 'on' : 'off')}</fieldset>
     <div class="kits"><h3>Coach's shirt</h3><div class="row" style="margin-top:8px">${KITS.map(([c, l, n]) => `<button type="button" data-kit="${c}" style="background:${c};color:#1b1440" ${H.level < l ? 'disabled' : ''} aria-pressed="${s.kit === c}" aria-label="${n}${H.level < l ? `, unlocks at level ${l}` : ''}">${H.level < l ? l : ''}</button>`).join('')}</div><small>Numbers show the level that unlocks each one.</small></div></div></form>
