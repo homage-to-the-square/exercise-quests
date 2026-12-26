@@ -41,10 +41,12 @@ function figureInner(ex, t, kit) {
   const prop = { wall: `<rect class="wall" x="${x}" y="-60" width="12" height="221"/>`, box: `<rect class="wall" x="${x}" y="${y}" width="${w}" height="${161 - y}" rx="3"/>`, bar: `<path class="post" d="M${x} ${y}V160"/><circle class="grip" cx="${x}" cy="${y}" r="5"/>`, pole: `<path class="pole" d="M${x} -40V160"/>` }[kind] || '';
   return `${prop}<ellipse class="shade" cx="${n(kind === 'bar' || kind === 'pole' ? 122 : (o.h[0] + neck[0] + o.f[0][0]) / 3)}" cy="162" rx="58" ry="4"/>` +
     cable + arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
-    `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/>${front ? '<path class="hair" d="M-11.6 -3A12 12 0 0 1 11.6 -3Z"/><path class="band" d="M-11.6 -3Q0 -1 11.6 -3"/>' : '<path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/>'}</g>` + (front ? '' : arm(0)) + gear();
+    `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0)) + gear();
 }
 // icon: the moment of a flow to show when it stands still
-const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${figureInner(ex, t > .9 ? ex.icon ?? t : t)}</svg>`;
+// The first view: from the side, or straight from the front for moves that go sideways (FACING, in view.js).
+const firstInner = (ex, t) => FACING.has(ex.id) ? cornerInner(ex, t, 90) : figureInner(ex, t);
+const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${FACING.has(ex.id) ? frame(ex, 90) : ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${firstInner(ex, t > .9 ? ex.icon ?? t : t)}</svg>`;
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let raf = 0;
@@ -54,7 +56,7 @@ function animateFigures() {
   const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) || DRILLS[el.dataset.anim] })), both = settings().views === 2;
   for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, ex.pose.length > 2 ? .5 : 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
   if (still.matches || !list.length) return;
-  const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i ? cornerInner : figureInner }))), t0 = performance.now();
+  const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i % 2 && both ? cornerInner : firstInner }))), t0 = performance.now();
   const tick = now => {
     for (const { svg, ex, draw } of svgs) {
       const at = Math.max(0, now - t0) / 1000 / (ex.sp || 2.6), c = -Math.cos(at * 2 * Math.PI), k = Math.max(-1, Math.min(1, c * 1.25));

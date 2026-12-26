@@ -17,7 +17,10 @@ const AHEAD = { straddle: 42, pancake: 42, halfstraddle: 34, sideflow: [0, 42], 
 const OUT = ['warrior2', 'treepose', 'yogisquat', 'seatedtwist'];                                    // front poses: knees point out to the sides
 const PAIRED = ['lsit', 'blockfold', 'splitblock', 'splithigh'];                                                // one block on each side
 const DEEP = { bench: 13, hipthrust: 34, bike: 5, treadmill: 24, rower: 7, sideblock: 14, blockbridge: 10, stepup: 19, inclinepush: 24, boxpike: 24 };
-const YAW = 52 * Math.PI / 180, PITCH = 15 * Math.PI / 180, CY = Math.cos(YAW), SY = Math.sin(YAW), CP = Math.cos(PITCH), SP = Math.sin(PITCH);
+const PITCH = 15 * Math.PI / 180, CP = Math.cos(PITCH), SP = Math.sin(PITCH);
+let CY, SY;   // where the camera stands: 52 degrees is the front corner, 90 is straight in front
+const aim = deg => { CY = Math.cos(rad(deg)); SY = Math.sin(rad(deg)); };
+aim(52);
 const film = ([x, y, z]) => { const X = (x - 120) * CY - z * SY, D = z * CY + (x - 120) * SY; return [120 + X, 160 + (y - 160) * CP + D * SP, D * CP - (y - 160) * SP]; };
 const v3 = { add: (a, b, k = 1) => a.map((v, i) => v + b[i] * k), dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len: a => Math.hypot(...a) };
 v3.unit = a => { const l = v3.len(a) || 1; return a.map(v => v / l); };
@@ -27,7 +30,7 @@ function bend(A, B, len, pole) {
   return { j: v3.add(v3.add(A, dir, d / 2), p, h), end: v3.add(A, dir, d) };
 }
 function body(ex, t) {
-  const o = poseAt(ex, t), front = o.k[0] !== o.k[1], side = SIDE_ON.includes(ex.id), [hw, fw, ef, kf] = WIDE_DEFAULT.map((v, i) => WIDE[ex.id]?.[i] ?? v);
+  const o = poseAt(ex, t), front = o.k[0] !== o.k[1], side = SIDE_ON.includes(ex.id), [hw, fw, ef, kf] = WIDE_DEFAULT.map((v, i) => (WIDE[ex.id] || WIDE[ex.from])?.[i] ?? v);
   const sin = Math.sin(rad(o.a)), cos = Math.cos(rad(o.a)), lerp = (a, b) => a + (b - a) * t, S = i => i ? -1 : 1;
   const P = {};
   if (front) {
@@ -45,7 +48,8 @@ function body(ex, t) {
   P.head = v3.add(P.neck, P.crown, 17);
   return P;
 }
-function cornerInner(ex, t) {
+function cornerInner(ex, t, deg = 52) {
+  aim(deg);
   const b = body(ex, t), n = v => v.toFixed(1), at = p => { const q = film(p); return n(q[0]) + ' ' + n(q[1]); }, line = (...ps) => 'M' + ps.map(at).join('L'), depth = (...ps) => ps.reduce((s, p) => s + film(p)[2], 0) / ps.length;
   const parts = [], put = (d, svg, x) => parts.push({ d, svg, x }), poly = (cls, ps) => `<path class="solid ${cls}" d="${line(...ps)}Z"/>`, far = i => i ? 'far' : 'near';
   b.legs.forEach((g, i) => { const half = v3.add(g.A, g.j, 2).map(v => v / 3), toe = v3.add(g.end, g.toe, 11);
@@ -57,9 +61,11 @@ function cornerInner(ex, t) {
   // head: a ball with a cap of hair, tipped toward the back of the head
   const h = film(b.head), cam = p => { const a = film(v3.add([120, 160, 0], p)); return [a[0] - 120, a[1] - 160, a[2]]; }, top = v3.unit(v3.add(b.crown, b.face, -.45)), s1 = v3.unit(v3.add(b.wide, top, -v3.dot(b.wide, top))), s2 = [top[1] * s1[2] - top[2] * s1[1], top[2] * s1[0] - top[0] * s1[2], top[0] * s1[1] - top[1] * s1[0]];
   const ringAt = (c, r) => Array.from({ length: 25 }, (_, i) => { const a = i / 12 * Math.PI, p = cam(v3.add(v3.add(top.map(v => v * c), s1, r * Math.cos(a)), s2, r * Math.sin(a)).map(v => v * 12)); return p; });
-  const hair = ringAt(.12, .993).map(p => { if (p[2] >= 0) return p; const l = Math.hypot(p[0], p[1]) || 1; return [p[0] / l * 12, p[1] / l * 12, 0]; }), band = ringAt(.12, .993);
+  // the cap ends at the band, so what shows is the visible part of the band closed over the crown along the edge of the head
+  const band = ringAt(.12, .993), loop = band.slice(0, 24), gap = loop.findIndex((p, i) => p[2] >= 0 && loop[(i + 23) % 24][2] < 0), seen = gap < 0 ? loop.filter(p => p[2] >= 0) : [...loop.slice(gap), ...loop.slice(0, gap)].filter(p => p[2] >= 0), hair = [...seen];
+  if (gap >= 0) { const c = cam(top), ang = p => Math.atan2(p[1], p[0]), turn = a => (a % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), from = ang(seen[seen.length - 1]), over = turn(ang(c) - from), all = turn(ang(seen[0]) - from), arc = over <= all ? all : all - 2 * Math.PI; for (let k = 0; k <= 12; k++) hair.push([12 * Math.cos(from + arc * k / 12), 12 * Math.sin(from + arc * k / 12)]); }
   let run = '', on = false; for (const p of [...band, ...band]) { if (p[2] > 0) { run += (on ? 'L' : 'M') + n(p[0]) + ' ' + n(p[1]); on = true; } else on = false; }
-  put(h[2] + 1, `<g transform="translate(${n(h[0])} ${n(h[1])})"><circle class="face" r="12"/><path class="hair solid" d="M${hair.map(p => n(p[0]) + ' ' + n(p[1])).join('L')}Z"/><path class="band" d="${run}"/></g>`, b.head[0]);
+  put(h[2] + 1, `<g transform="translate(${n(h[0])} ${n(h[1])})"><circle class="face" r="12"/>${hair.length ? `<path class="hair solid" d="M${hair.map(p => n(p[0]) + ' ' + n(p[1])).join('L')}Z"/>` : ''}<path class="band" d="${run}"/></g>`, b.head[0]);
   // what the hands hold
   const H = b.arms.map(a => a.end), m = v3.add(H[0], H[1]).map(v => v / 2), rod = (c, w, cls) => `<path class="${cls}" d="${line(v3.add(c, [0, 0, w]), v3.add(c, [0, 0, -w]))}"/>`;
   const disc = (c, r) => `<path class="plate" d="M${Array.from({ length: 24 }, (_, i) => at(v3.add(c, [Math.cos(i * Math.PI / 12) * r, Math.sin(i * Math.PI / 12) * r, 0]))).join('L')}Z"/>`;
@@ -85,9 +91,12 @@ function cornerInner(ex, t) {
   return `<ellipse class="shade" cx="${n(g[0])}" cy="${n(g[1])}" rx="52" ry="13"/>${back.join('')}${draw(hidden)}${mine ? mine.svg : ''}${draw(parts.filter(p => !hidden.includes(p)))}`;
 }
 // Frame both ends of the movement, at the same shape as the side view.
+// Moves shown straight from the front in the first view. The diagonal view always stays.
+const FACING = new Set('jacks rope ropelong lateral pullapart dbpress pulldown hang negpull pullup c2b sidebend oneleg butterfly frog cossack straddle pancake halfstraddle sideblock sidepulse sideflow sidesplit warrior2 treepose yogisquat seatedtwist armcircles sideshift easyhang frogrock'.split(' '));
 const frames = {};
-function frame(ex) {
-  return frames[ex.id] ||= (() => {
+function frame(ex, deg = 52) {
+  aim(deg);
+  return frames[ex.id + deg] ||= (() => {
     const ps = (ex.pose.length > 2 ? ex.pose.map((_, i) => i / ex.pose.length) : [0, .25, .5, .75, 1]).flatMap(t => { const b = body(ex, t); return [b.head, b.hip, b.neck, ...b.arms.flatMap(a => [a.j, a.end]), ...b.legs.flatMap(l => [l.j, l.end])]; }), [kind, x, y, w] = ex.prop || [];
     if (kind === 'box') for (const X of [x, x + w]) for (const Z of [-20, 20]) ps.push([X, y, Z], [X, 160, Z]);
     if (kind === 'bar') ps.push([x, y, 44], [x, y, -44], [x, 160, 44], [x, 160, -44]);
