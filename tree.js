@@ -109,7 +109,13 @@ function centre(id) { const t = $('#treemap'), [x, y] = TREE[id]?.slice(1, 3) ||
 function treeClick(d) {
   if (d.node) { sel = d.node; render(); if (d.jump) { centre(sel); $('#treemap').scrollIntoView({ block: 'center' }); } }
   else if (d.zoom) { const t = $('#treemap'), old = zoom, c = [(t.scrollLeft + t.clientWidth / 2) / old, (t.scrollTop + t.clientHeight / 2) / old]; zoom = Math.min(1.2, Math.max(.4, zoom + d.zoom * .15)); view = [c[0] * zoom - t.clientWidth / 2, c[1] * zoom - t.clientHeight / 2]; render(); }
-  else if (d.goal) { const on = goalOn(d.goal); setting({ goals: on ? settings().goals.filter(g => g !== d.goal) : [...settings().goals, d.goal] }); toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[d.goal].name} questline started.${unsized(d.goal) ? ' Enter your body weight at the top so milestones can count.' : ''}`); }
+  else if (d.goal) {
+    const g = d.goal, on = goalOn(g), t = today(), f = Store.get('profile', 'fresh');
+    Store.put('profile', 'fresh', { day: t, goals: [...(f?.day === t ? f.goals : []).filter(x => x !== g), ...(on ? [] : [g])] });
+    setting({ goals: on ? settings().goals.filter(x => x !== g) : [...settings().goals, g] }); replan(t);
+    const mine = new Set(path(g).map(i => exOf(i).id)), here = !isRest(t) && plan(t).ids.some(i => mine.has(i) && !H.days[t]?.q[i]);
+    toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[g].name} questline started${here ? ' and added to today' : isRest(t) ? '. Today is a rest day, so it begins on your next training day' : ''}.${unsized(g) ? ' Enter your body weight at the top so milestones can count.' : ''}`);
+  }
   else if (d.try) { L = { ...blank(), name: TIMED[d.try], type: 'd' }; location.hash = 'lifts'; }
   else if (d.have) { setting({ home: [...settings().home, d.have] }); replan(today()); }
   else if (d.mark) Store.put('profile', 'node:' + d.mark, mastered(d.mark) ? { done: false, since: shift(today(), 1) } : { done: true, since: '' });

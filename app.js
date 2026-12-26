@@ -103,8 +103,10 @@ function makePlan(day, keep = [], salt = '') {
   const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place)) { ids.push(id); return true; } };
   if (!isRest(day)) {
     const n = Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5), turn = n >> 1;
-    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && QUESTS[g].day === n % 2);
-    todays = todays.map((_, i) => todays[(i + turn) % todays.length]);
+    // A questline started today joins today, and goes first, even if it is not its usual day.
+    const f = Store.get('profile', 'fresh'), fresh = f?.day === day ? f.goals : [];
+    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && (QUESTS[g].day === n % 2 || fresh.includes(g)));
+    todays = todays.map((_, i) => todays[(i + turn) % todays.length]).sort((a, b) => fresh.includes(b) - fresh.includes(a));
     const moves = todays.map(g => questMoves(g, turn, place, todays.length)), served = new Set();
     // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
     if (place === 'gym') {
