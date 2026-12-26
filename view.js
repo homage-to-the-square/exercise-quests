@@ -8,11 +8,13 @@ const WIDE = {
   hang: [20, 5], negpull: [21, 5, 35], pullup: [21, 5, 35], c2b: [23, 5, 35], kneeraise: [20, 5], legraise: [20, 4], tucklever: [18, 5], lever: [18, 4], bardip: [20, 5, 20], negmu: [20, 5, 25], muscleup: [20, 5, 25], lsit: [18, 4, 5], hollow: [10, 4],
   boxpike: [17, 8], wallwalk: [17, 6], wallhold: [17, 5], toepull: [17, 5], handstand: [16, 4], wristprep: [13, 9, 0],
   hiphinge: [15, 9, 60], legswings: [15, 6, 60], anklerocks: [15, 8, 60], armcircles: [15, 7], scappush: [16, 8], easyhang: [20, 6],
+  sunsal: [15, 7], halfsun: [13, 7], chairpose: [14, 8], warrior3: [13, 4], quadstand: [14, 5], dancer: [14, 5], crow: [15, 9, 25, 35], crowlift: [15, 9, 25, 35], figfour: [9, 7, 15, 35], pigeon: [13, 6, 20, 60],
   bench: [27, 17, 60, 15], floorpress: [22, 14, 50, 10], dbpress: [18, 11, 55], pulldown: [29, 13, 55], cablerow: [6, 9, 15], bandrow: [8, 6, 15], curl: [16, 10, 0], pushdown: [7, 10, 0], dbrow: [15, 10, 15], rdl: [13, 10, 0], deadlift: [18, 10, 0, 12], legpress: [20, 13, 10, 25], rower: [7, 8, 15, 15], bike: [16, 7, 15, 5], stepup: [15, 8], blockfold: [12, 8],
 };
 const SIDE_ON = ['sideplank', 'flaglean', 'tuckflag', 'onelegflag', 'straddleflag', 'flag'];   // chest faces the side camera
-const REACH = { pullapart: [[34, 34], [16, 16]], straddle: [[14, 14], [58, 58]], butterfly: [[12, 12], [16, 16]], cossack: [[20, 20], [20, 20]], sideblock: [[10, 10], [10, 10]], sidesplit: [[14, 14], [0, 0]] };   // front poses: how far forward the hands are
-const AHEAD = { straddle: 42, butterfly: 22 };                                                    // front poses: how far forward the feet are
+const REACH = { sidecrow: [[45, 45], [45, 45]], yogisquat: [[20, 20], [20, 20]], seatedtwist: [[14, 14], [14, 4]], pullapart: [[34, 34], [16, 16]], straddle: [[14, 14], [58, 58]], butterfly: [[12, 12], [16, 16]], cossack: [[20, 20], [20, 20]], sideblock: [[10, 10], [10, 10]], sidesplit: [[14, 14], [0, 0]] };   // front poses: how far forward the hands are
+const AHEAD = { straddle: 42, butterfly: 22, seatedtwist: 20 };                                                    // front poses: how far forward the feet are
+const OUT = ['warrior2', 'treepose', 'yogisquat', 'seatedtwist'];                                    // front poses: knees point out to the sides
 const PAIRED = ['lsit', 'blockfold', 'splitblock'];                                                // one block on each side
 const DEEP = { bench: 13, hipthrust: 34, bike: 5, treadmill: 24, rower: 7, sideblock: 14, blockbridge: 10, stepup: 19, inclinepush: 24, boxpike: 24 };
 const YAW = 52 * Math.PI / 180, PITCH = 15 * Math.PI / 180, CY = Math.cos(YAW), SY = Math.sin(YAW), CP = Math.cos(PITCH), SP = Math.sin(PITCH);
@@ -32,7 +34,7 @@ function body(ex, t) {
     const W = (x, y, f = 0) => [120 + f, y, 120 - x], lean = Math.sqrt(1 - Math.min(1, o.l) ** 2) * TORSO;
     P.hip = W(o.h[0], o.h[1]); P.neck = W(o.h[0] + sin * TORSO * o.l, o.h[1] - cos * TORSO * o.l, lean); P.up = v3.unit(v3.add(P.neck, P.hip, -1)); P.crown = v3.unit([lean / TORSO, -Math.cos(rad(o.H)) * o.l, -Math.sin(rad(o.H))]); P.wide = [0, -sin, cos]; P.face = v3.unit([1, lean / TORSO, 0]);
     P.arms = [0, 1].map(i => { const A = v3.add(P.neck, P.wide, S(i) * 12), r = REACH[ex.id], B = W(o.d[i][0], o.d[i][1], r ? lerp(r[0][i], r[1][i]) : 4); return { A, ...bend(A, B, ARM, [r ? -.3 : -.2, .5, S(i)]) }; });
-    P.legs = [0, 1].map(i => { const A = v3.add(P.hip, P.wide, S(i) * 7), B = W(o.f[i][0], o.f[i][1], AHEAD[ex.id] || 0), g = bend(A, B, LEG, AHEAD[ex.id] ? [0, ex.id === 'butterfly' ? 0 : -1, S(i)] : [1, 0, S(i) * .9]), up = Math.abs(o.t[i]) < 70; return { A, ...g, toe: up ? [.35, -.9, S(i) * .25] : [.85, 0, S(i) * .5] }; });
+    P.legs = [0, 1].map(i => { const A = v3.add(P.hip, P.wide, S(i) * 7), B = W(o.f[i][0], o.f[i][1], AHEAD[ex.id] || 0), g = bend(A, B, LEG, AHEAD[ex.id] || OUT.includes(ex.id) ? [0, ex.id === 'straddle' ? -1 : 0, S(i)] : [1, 0, S(i) * .9]), up = Math.abs(o.t[i]) < 70; return { A, ...g, toe: up ? [.35, -.9, S(i) * .25] : o.t[i] === 180 ? [.2, 1, 0] : [.85, 0, S(i) * .5] }; });
   } else {
     P.hip = [...o.h, 0]; P.up = [sin, -cos, 0]; P.neck = v3.add(P.hip, P.up, TORSO * o.l); P.crown = [Math.sin(rad(o.H)), -Math.cos(rad(o.H)), 0]; P.wide = side ? [cos, sin, 0] : [0, 0, 1]; P.face = side ? [0, 0, 1] : [Math.cos(rad(o.H)), Math.sin(rad(o.H)), 0];
     const pole = (a, b, s, flare, i) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, f = rad(flare); return side ? [s * dy / l, -s * dx / l, .2] : [s * dy / l * Math.cos(f), -s * dx / l * Math.cos(f), S(i) * Math.sin(f)]; };
@@ -86,7 +88,7 @@ function cornerInner(ex, t) {
 const frames = {};
 function frame(ex) {
   return frames[ex.id] ||= (() => {
-    const ps = [0, .25, .5, .75, 1].flatMap(t => { const b = body(ex, t); return [b.head, b.hip, b.neck, ...b.arms.flatMap(a => [a.j, a.end]), ...b.legs.flatMap(l => [l.j, l.end])]; }), [kind, x, y, w] = ex.prop || [];
+    const ps = (ex.pose.length > 2 ? ex.pose.map((_, i) => i / ex.pose.length) : [0, .25, .5, .75, 1]).flatMap(t => { const b = body(ex, t); return [b.head, b.hip, b.neck, ...b.arms.flatMap(a => [a.j, a.end]), ...b.legs.flatMap(l => [l.j, l.end])]; }), [kind, x, y, w] = ex.prop || [];
     if (kind === 'box') for (const X of [x, x + w]) for (const Z of [-20, 20]) ps.push([X, y, Z], [X, 160, Z]);
     if (kind === 'bar') ps.push([x, y, 44], [x, y, -44], [x, 160, 44], [x, 160, -44]);
     if (kind === 'pole') ps.push([x, 30, 0], [x, 160, 0]);

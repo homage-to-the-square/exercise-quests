@@ -43,7 +43,8 @@ function figureInner(ex, t, kit) {
     cable + arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
     `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0)) + gear();
 }
-const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${figureInner(ex, t)}</svg>`;
+// icon: the moment of a flow to show when it stands still
+const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${figureInner(ex, t > .9 ? ex.icon ?? t : t)}</svg>`;
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let raf = 0;
@@ -51,7 +52,7 @@ let raf = 0;
 function animateFigures() {
   cancelAnimationFrame(raf);
   const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) || DRILLS[el.dataset.anim] })), both = settings().views === 2;
-  for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
+  for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, ex.pose.length > 2 ? .5 : 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
   if (still.matches || !list.length) return;
   const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i ? cornerInner : figureInner }))), t0 = performance.now();
   const tick = now => {

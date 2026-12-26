@@ -1,9 +1,9 @@
-// The strength and cardio trees. One exercise can appear at several milestones, so each line is:
+// The strength, cardio and yoga trees. One exercise can appear at several milestones, so each line is:
 //   id, exercise, target per set, x, y, moves it builds on, typical weeks [new to this, already fit], then
 //   for weights: target as a share of body weight (dumbbells: for one dumbbell)      for cardio: a name,
 //   or { name, km, min } for a distance to cover in one go, within min minutes if given. Its target per set is then the easy session to practise with.
 // Load targets and weeks are judgment, checked against strength tables and beginner plans. Edit them freely.
-const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1120] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] } };
+const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1120] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] } };
 for (const [id, ex, n, x, y, needs, weeks, w] of [
   ['floor1', 'floorpress', 10, 614, 629, [], [4, 1], .15], ['floor2', 'floorpress', 10, 499, 646, ['floor1'], [16, 6], .21], ['floor3', 'floorpress', 10, 387, 685, ['floor2'], [40, 28], .3], ['floorstrong', 'floorpress', 10, 256, 648, ['floor3'], [95, 85], .41],
   ['pushdown1', 'pushdown', 10, 602, 508, ['floor1'], [8, 3], .28], ['pushdown2', 'pushdown', 10, 603, 373, ['pushdown1'], [20, 12], .37], ['pushdown3', 'pushdown', 10, 489, 311, ['pushdown2'], [44, 36], .5], ['pushdownstrong', 'pushdown', 10, 359, 276, ['pushdown3'], [75, 68], .65],
@@ -29,7 +29,25 @@ for (const [id, ex, n, x, y, needs, weeks, w] of [
   ['row10', 'rower', 10, 533, 552, [], [2, 0], 'Row 10 min'], ['row20', 'rower', 20, 484, 667, ['row10'], [4, 2], 'Row 20 min'], ['row30', 'rower', 30, 355, 640, ['row20'], [4, 3], ''], ['row25', 'rower', 30, 381, 784, ['row30'], [10, 6], { name: 'Row 5 km in 25 min', km: 5, min: 25 }], ['row22', 'rower', 30, 260, 788, ['row25'], [20, 12], { name: 'Row 5 km in 22:30', km: 5, min: 22.5 }], ['row2015', 'rower', 30, 229, 903, ['row22'], [40, 28], { name: 'Row 5 km in 20:15', km: 5, min: 20.25 }], ['row5kfast', 'rower', 30, 359, 936, ['row2015'], [80, 65], { km: 5, min: 18.25 }], ['row45', 'rower', 45, 226, 678, ['row30'], [8, 6], 'Row 45 min'], ['row60', 'rower', 60, 110, 733, ['row45'], [8, 6], 'Row 60 min'], ['row10kfast', 'rower', 60, 100, 880, ['row60', 'row2015'], [100, 75], { km: 10, min: 40 }],
 ]) TREE[id] = [n, x, y, needs, { ex, weeks, ...(typeof w === 'number' ? { tree: 'strength', w } : { tree: 'cardio', ...(w.km ? w : { name: w }) }) }];
 
+// Yoga: the same fields. The weeks are judgment too, as hardly any studies time these poses.
+for (const [id, ex, n, x, y, needs, weeks, name] of [
+  ['yfold', 'fold', 45, 432, 310, [], [2, 0], 'Forward fold 45 sec'], ['halfsun', 'halfsun', 8, 546, 245, ['yfold'], [2, 1], 'Half sun salutation × 8'], ['ydog', 'downdog', 45, 545, 358, [], [3, 1], 'Downward dog 45 sec'], ['ycobra', 'cobra', 30, 657, 419, [], [2, 0], 'Cobra 30 sec'], ['sunsal3', 'sunsal', 3, 660, 288, ['halfsun', 'ydog', 'ycobra'], [2, 1], 'Sun salutation × 3'], ['sunsal6', 'sunsal', 6, 663, 156, ['sunsal3'], [3, 2], 'Sun salutation × 6'], ['sunsalbig', 'sunsal', 10, 792, 110, ['sunsal6'], [4, 3], ''],
+  ['yoneleg', 'oneleg', 30, 694, 528, [], [1, 0], 'One-leg stand 30 sec'], ['tree30', 'treepose', 30, 806, 437, ['yoneleg'], [3, 1], 'Tree pose 30 sec'], ['treebig', 'treepose', 60, 801, 293, ['tree30'], [4, 2], ''],
+  ['quad45', 'quadstand', 45, 806, 545, ['yoneleg'], [2, 1], 'Thigh stretch 45 sec'], ['dancer10', 'dancer', 10, 919, 494, ['tree30', 'quad45'], [5, 3], 'Dancer 10 sec'], ['dancerbig', 'dancer', 30, 1048, 499, ['dancer10'], [10, 7], ''],
+  ['chair45', 'chairpose', 45, 581, 535, [], [3, 1], 'Chair pose 45 sec'], ['warrior60', 'warrior2', 60, 639, 644, ['chair45'], [4, 2], 'Warrior II 60 sec'], ['yhinge', 'hinge', 10, 751, 653, ['yoneleg'], [3, 1], 'One-leg hinge × 10'], ['warrior10', 'warrior3', 10, 674, 761, ['warrior60', 'yhinge'], [3, 2], 'Warrior III 10 sec'], ['warriorbig', 'warrior3', 30, 542, 791, ['warrior10'], [6, 4], ''],
+  ['ywrist', 'wristprep', 15, 526, 644, [], [2, 0], 'Wrist rocks × 15'], ['ysquat', 'yogisquat', 60, 469, 536, [], [6, 3], 'Yogi squat 60 sec'], ['crowlift10', 'crowlift', 10, 413, 646, ['ywrist', 'ysquat'], [4, 2], 'Crow, one foot 10 sec'], ['crow5', 'crow', 5, 300, 676, ['crowlift10'], [4, 2], 'Crow 5 sec'], ['crowbig', 'crow', 20, 171, 705, ['crow5'], [8, 5], ''],
+  ['twist45', 'seatedtwist', 45, 357, 527, [], [2, 0], 'Seated twist 45 sec'], ['sidecrow3', 'sidecrow', 3, 228, 559, ['crowbig', 'twist45'], [8, 5], 'Side crow 3 sec'], ['sidecrowbig', 'sidecrow', 10, 100, 517, ['sidecrow3'], [10, 7], ''],
+  ['four60', 'figfour', 60, 432, 418, [], [3, 1], 'Lying figure four 60 sec'], ['pigeon45', 'pigeon', 45, 319, 351, ['four60'], [5, 3], 'Pigeon 45 sec'], ['pigeonbig', 'pigeon', 90, 190, 321, ['pigeon45'], [6, 4], ''],
+]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'yoga', name }];
+
 Object.assign(QUESTS, {
+  sunsalbig: { name: 'Sun salutations', day: 1, note: 'The target is ten rounds in a row at the pace of your breath, which takes about ten minutes. Drop your knees in the plank whenever you need to. It still counts.' },
+  treebig: { name: 'Tree pose', day: 1, note: 'Put your foot above or below the knee, never against the side of it. Practise next to a wall.' },
+  dancerbig: { name: 'Dancer pose', day: 0, note: 'How high the foot goes depends on your build, so only the time counts. A towel around the foot is fine.' },
+  warriorbig: { name: 'Warrior III', day: 1, note: 'One straight line counts for more than height. Rest your fingertips on a chair while you learn it.' },
+  crowbig: { name: 'Crow pose', day: 0, note: 'Keep a cushion in front of your head. Most people first balance for a second or two and build from there. Take a day between crow sessions if your wrists feel tired.' },
+  sidecrowbig: { name: 'Side crow', day: 0, after: 'crowbig', note: 'Train both sides, even if one is easier. Stop for sharp wrist, shoulder or back pain.' },
+  pigeonbig: { name: 'Pigeon pose', day: 0, note: 'The stretch belongs in your hip. Any pain in the front knee means stop, and the lying figure four trains the same area with less strain on the knee.' },
   benchbig: { name: 'Bench press', day: 0, note: 'Always set the safety bars or have a spotter. The bar counts toward the weight.' },
   pressbig: { name: 'Shoulder press', day: 1, note: 'Dumbbells are all you need, if yours go heavy enough. The weight is for one dumbbell.' },
   rowbig: { name: 'Dumbbell row', day: 1, note: 'Dumbbells are all you need, if yours go heavy enough. The weight is for one dumbbell. If your lower back tires first, rest one hand on a bench or sturdy chair and row one side at a time.' },

@@ -134,7 +134,7 @@ function plan(day) { const p = H.days[day]?.plan; return p ? { ...p, ids: p.ids.
 const goal = (ex, day) => target(ex, day, plan(day).light);
 const rounds = ex => ex.sets * (ex.side ? 2 : 1);
 const fmt = (ex, n) => (ex.sets > 1 ? ex.sets + ' × ' : '') + n + ({ reps: ' reps', sec: ' sec', min: ' min' }[ex.unit]) + (ex.side ? ' each side' : '');
-const seconds = (ex, n) => rounds(ex) * n * ({ reps: ex.sp > 3 ? ex.sp : 3, sec: 1, min: 60 }[ex.unit]);
+const seconds = (ex, n) => rounds(ex) * n * ({ reps: ex.pace || (ex.sp > 3 ? ex.sp : 3), sec: 1, min: 60 }[ex.unit]);
 
 // Whole-session estimate: work, rests between sets, and getting into position.
 const session = (ex, n) => seconds(ex, n) + (ex.sets - 1) * (ex.rest || 25) + (ex.side ? ex.sets * 8 : 0) + 20;
@@ -160,7 +160,8 @@ function complete(day, id, feel, n, w) {
 }
 // Celebrate a milestone this exercise has just reached.
 function cheer(had, ex) {
-  const got = [...H.mastered].filter(i => !had.has(i) && exOf(i) === ex).pop(); if (!got) return false;
+  // Two trees can share an exercise: name the step from a questline that is on, then the one asking for more.
+  const on = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), got = [...H.mastered].filter(i => !had.has(i) && exOf(i) === ex).sort((a, b) => on.has(a) - on.has(b) || (ex.load ? 0 : TREE[a][0] - TREE[b][0])).pop(); if (!got) return false;
   party(); toast(QUESTS[got] ? QUESTS[got].done || `${QUESTS[got].name} questline complete!` : `${nodeName(got)} mastered! +50 XP`); return true;
 }
 function undo(day, id) { Store.put(day, 'q:' + id, { done: false }); toast('Marked as not done'); }

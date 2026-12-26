@@ -24,10 +24,10 @@ const mastered = id => H.mastered.has(id), open = id => TREE[id][3].every(master
 const path = g => { const out = [], visit = id => { if (out.includes(id)) return; TREE[id][3].forEach(visit); out.push(id); }; visit(g); return out; };
 const nextUp = g => path(g).filter(id => !mastered(id) && open(id));
 // The milestone an exercise is working toward: [questline, node], from the questlines that are on.
-// When cardio questlines share an exercise, the one asking for the longest session leads, so none of them stalls.
+// When questlines share an exercise without weights, the one asking for the most leads, so none of them stalls.
 function wanted(ex) {
   const all = []; for (const g in QUESTS) if (goalOn(g)) { const id = path(g).find(i => !mastered(i) && exOf(i).id === ex); if (id) all.push([g, id]); }
-  return treeOf(all[0]?.[1] || 'hang') === 'cardio' ? all.reduce((a, b) => TREE[b[1]][0] > TREE[a[1]][0] ? b : a) : all[0];
+  return all[0] && !EX[ex].load ? all.reduce((a, b) => TREE[b[1]][0] > TREE[a[1]][0] ? b : a) : all[0];
 }
 const wantedBy = ex => wanted(ex)?.[0];
 const goalTag = id => { const g = wantedBy(id); return g && `${QUESTS[g].name} questline`; };
@@ -70,6 +70,7 @@ const stateOf = id => mastered(id) ? 'Mastered' : open(id) ? 'Open' : 'Locked';
 const ABOUT = {
   cal: 'Handstands and splits usually take months. A muscle-up, front lever or flag often takes a year or more. Shoulders, elbows and wrists adapt more slowly than muscles, so the app alternates hard skills between days. The targets are rules of thumb, not medical or coaching standards.',
   strength: 'The weights are milestones, not something to try on day one. Start light, stop with a rep or two in reserve, and add weight in small steps. Sets you save on the Lifts page under the same exercise name count too. Get advice first if you have back, hip, knee or shoulder pain, or if you are pregnant or recently gave birth. The targets are rules of thumb, not coaching standards.',
+  yoga: 'Yoga helps flexibility and balance, and research finds that it eases long-lasting lower back pain a little. It does not replace strength or cardio training. Never push into sharp or pinching pain, above all in a knee, wrist or the neck. Ask a doctor first if you have glaucoma, very high blood pressure or fragile bones, or if you are pregnant, because some of these poses put your head low or could make you fall. Want something calmer? Pick only the pigeon and tree questlines, and stay with the lying figure four if your knees are sensitive.',
   cardio: 'Adults are advised to get 150 to 300 minutes of moderate activity a week, or 75 to 150 minutes of vigorous activity, and any amount helps. See a doctor first if you have heart disease, diabetes or kidney disease, or if you get chest pain, dizziness, fainting or unusual breathlessness. Stop and get emergency help for chest pain, fainting or severe breathlessness during exercise.',
 };
 const sizing = s => `<div class="sizing"><label>Your body weight, ${uW()}<input id="bw" type="number" inputmode="decimal" min="25" max="${imperial() ? 700 : 320}" step="any" value="${showW(s.bw)}"></label><small>This sets the weight for each milestone. The targets are based on typical numbers for men, from a first month up to a strong lifter who focuses on that exercise. Already lifting? Tap the heaviest step you can do, then "I can already do this", and the ones before it are marked too.</small></div>`;
