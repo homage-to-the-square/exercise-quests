@@ -11,11 +11,11 @@ const TREE = {
   squat: [20, 385, 655, []], lunge: [12, 315, 750, ['squat']], boxpistol: [8, 300, 860, ['lunge']], pistol: [5, 215, 950, ['boxpistol']],
   bridge: [20, 835, 565, []], cobra: [40, 945, 610, ['bridge']], fullbridge: [20, 1065, 640, ['cobra']],
 };
-// The big skills. "day" splits them over alternating days, so hard work on one skill gets a day off.
+// The big skills. "flat" marks splits, where "Too hard" means not flat yet and keeps the hold time. "day" splits them over alternating days, so hard work on one skill gets a day off.
 const QUESTS = {
-  muscleup: { name: 'Muscle-up', day: 0 }, lever: { name: 'Front lever', day: 0 }, split: { name: 'Front split', day: 0 },
-  lsit: { name: 'Visible abs', done: 'Core questline complete!', day: 0, note: 'These moves build the muscle. Whether it shows depends mostly on body fat, which comes down to how you eat overall, and ab exercises do not burn belly fat in particular. The point where abs show varies a lot between people. Log your waist once a week and watch the trend. Avoid crash diets, and stop this questline if tracking starts to weigh on you.' },
-  handstand: { name: 'Handstand', day: 1 }, flag: { name: 'Human flag', day: 1 }, sidesplit: { name: 'Side split', day: 1 }, pistol: { name: 'Pistol squat', day: 1 }, fullbridge: { name: 'Full backbend', day: 1 },
+  muscleup: { name: 'Muscle-up', day: 0 }, lever: { name: 'Front lever', day: 0 }, split: { name: 'Front split', day: 0, flat: 1, note: 'The estimate is for hips on the floor. Until you get there, rate the last move "Too hard" so it does not count as mastered.' },
+  lsit: { name: 'Visible abs', done: 'Core questline complete!', eta: 'L-sit ETA', day: 0, note: 'The estimate is for the L-sit, because nobody can put a date on visible abs. These moves build the muscle. Whether it shows depends mostly on body fat, which comes down to how you eat overall, and ab exercises do not burn belly fat in particular. The point where abs show varies a lot between people. Log your waist once a week and watch the trend. Avoid crash diets, and stop this questline if tracking starts to weigh on you.' },
+  handstand: { name: 'Handstand', day: 1 }, flag: { name: 'Human flag', day: 1 }, sidesplit: { name: 'Side split', day: 1, flat: 1, note: 'The estimate is for hips on the floor, and some people never get completely flat because of the shape of their hips. Until you get there, rate the last move "Too hard" so it does not count as mastered. Stop if you feel pinching or sharp pain in the hip.' }, pistol: { name: 'Pistol squat', day: 1 }, fullbridge: { name: 'Full backbend', day: 1 },
 };
 const KIDS = {}; for (const id in TREE) for (const p of TREE[id][3]) (KIDS[p] ||= []).push(id);
 const goalOn = g => settings().goals.includes(g);
@@ -35,10 +35,11 @@ function indexTree() {
   for (const id in TREE) if (has(id)) H.mastered.add(id);
 }
 // Quest moves for one big skill: what is open now, rotating between branches, then moves to keep sharp.
-// At the gym, moves you cannot do at home come first.
-function questMoves(g, turn, place) {
-  const now = nextUp(g), k = now.length ? turn % now.length : 0;
-  const list = [...now.slice(k), ...now.slice(0, k)], gymOnly = id => place === 'gym' && lacks(EX[id], 'home').length > 0;
+// At the gym, moves you cannot do at home come first two rounds out of three. The third keeps the other branches moving.
+// lines: questlines sharing the day. A round is over once each of them has had first pick.
+function questMoves(g, turn, place, lines) {
+  const now = nextUp(g), k = now.length ? (place === 'gym' ? Math.floor(turn / 3 / lines) : turn) % now.length : 0;
+  const list = [...now.slice(k), ...now.slice(0, k)], gymOnly = id => place === 'gym' && (Math.floor(turn / lines) % 3 === 2) !== lacks(EX[id], 'home').length > 0;
   return [...list.filter(gymOnly), ...list.filter(id => !gymOnly(id)), ...path(g).filter(mastered).reverse()].filter(id => allowed(EX[id], place));
 }
 
@@ -53,14 +54,15 @@ function viewTree() {
   return `<section class="treepage"><div class="band treehead"><h1>Skill tree</h1><span class="row"><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></span></div>
     <div class="treewrap"><div class="tree" id="treemap" tabindex="0" role="group" aria-label="Skill tree map. Scroll to explore."><div style="zoom:${zoom};width:${1210 * Z}px;height:${1120 * Z}px"><svg viewBox="0 0 1210 1120" aria-hidden="true">${edges.join('')}<circle cx="620" cy="540" r="24"/></svg><b class="hub" style="left:${620 * Z}px;top:${540 * Z}px">Start</b>${nodes.join('')}</div></div>
     <div class="panel" id="panel">${panel()}</div></div></section>
-  <section class="band"><h2>Questlines</h2><p style="margin:8px 0 14px;max-width:65ch">Start one and its open moves become your daily quests. Hit a move's target and rate it on two days to master it and open the next.</p><ul class="lines">${Object.entries(QUESTS).map(([g, q]) => { const p = path(g), n = p.filter(mastered).length; return `<li class="${goalOn(g) ? 'on' : ''}"><button class="open" data-node="${g}" data-jump="1"><h3>${q.name}</h3><small>${n} of ${p.length} moves mastered</small><span class="xp"><i style="width:${n / p.length * 100}%"></i></span></button><button data-goal="${g}" aria-label="${goalOn(g) ? 'Stop' : 'Start'} ${q.name} questline">${goalOn(g) ? 'Stop' : 'Start'}</button></li>`; }).join('')}</ul></section>
-  <section class="band"><h2>Before you train these</h2><p style="margin-top:8px;max-width:65ch">Handstands and splits usually take months. A muscle-up, front lever or flag often takes a year or more. Shoulders, elbows and wrists adapt more slowly than muscles, so the app alternates hard skills between days. The targets are rules of thumb, not medical or coaching standards.</p></section>`;
+  <section class="band"><h2>Questlines</h2><p style="margin:8px 0 14px;max-width:65ch">Start one and its open moves become your daily quests. Hit a move's target and rate it on two days to master it and open the next.</p><ul class="lines">${Object.entries(QUESTS).map(([g, q]) => { const p = path(g), n = p.filter(mastered).length; return `<li class="${goalOn(g) ? 'on' : ''}"><button class="open" data-node="${g}" data-jump="1"><h3>${q.name}</h3><small>${n} of ${p.length} moves mastered${mastered(g) ? '' : `<br>${etaText(g)}`}</small><span class="xp"><i style="width:${n / p.length * 100}%"></i></span></button><button data-goal="${g}" aria-label="${goalOn(g) ? 'Stop' : 'Start'} ${q.name} questline">${goalOn(g) ? 'Stop' : 'Start'}</button></li>`; }).join('')}</ul></section>
+  <section class="band"><h2>Before you train these</h2><p style="margin-top:8px;max-width:65ch">Handstands and splits usually take months. A muscle-up, front lever or flag often takes a year or more. Shoulders, elbows and wrists adapt more slowly than muscles, so the app alternates hard skills between days. The targets are rules of thumb, not medical or coaching standards.</p><p style="margin-top:10px;max-width:65ch"><b>About the ETAs.</b> Each one is a rough midpoint, not a promise, and many people take much less or much more time. It starts from a typical time for your starting level, mostly based on coaching experience because few studies time these skills. It gets shorter as you master moves and get closer to your targets, and longer when more questlines share a day than there is room for. It assumes you do most of your quests.</p></section>`;
 }
 function panel() {
   if (!TREE[sel]) return '<h2>Pick a node</h2><p>The large nodes are the big skills. Tap one to see the questline that leads to it.</p>';
   const ex = EX[sel], q = QUESTS[sel], n = passes(sel), got = mastered(sel);
   const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(EX[i], 'home')))];
   return `<h2>${q ? q.name : ex.name}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(ex, TREE[sel][0])}${q ? '' : ' on two days'}.${n ? ' One day done.' : ''}`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => EX[i].name.toLowerCase()).join(' and ')}.` : ''}</p>
+    ${got ? '' : `<p><b>${etaText(sel, true)}</b></p>`}
     ${need.map(g => `<p>To do this at home: ${GEAR[g].toLowerCase()}. <button class="plain" data-have="${g}">I have this at home</button>${gearAt('gym').includes(g) ? '' : ' Your gym list does not include it either.'}</p>`).join('')}
     ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${EX[i].name}${mastered(i) ? ' ✓' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
     <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}<button data-open="${sel}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button></div>`;

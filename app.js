@@ -10,9 +10,10 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const nice = (s, o = { weekday: 'long', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString(undefined, o);
 
 /* ---------- settings ---------- */
-const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'metric', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [] };
+const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'metric', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [] };
 // Each setting is its own entry, so two devices changing different settings never undo each other.
-const settings = () => Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
+let kept = null;   // read once per data change
+const settings = () => kept ||= Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
 function setting(o) {
   for (const k in o) {
     if (k !== 'rest') { Store.put('profile', 'set:' + k, { v: o[k] }); continue; }
@@ -23,10 +24,14 @@ function setting(o) {
 const FOCUS = { balanced: ['Balanced', 'strength flex cardio flex strength balance flex'], flex: ['Flexibility', 'flex strength flex balance flex cardio flex'], strength: ['Strength', 'strength flex strength cardio strength balance flex'], cardio: ['Cardio', 'cardio flex strength cardio balance flex cardio'] };
 const KITS = [['#ff5a3c', 1, 'Coral'], ['#12a594', 2, 'Teal'], ['#d6409f', 3, 'Pink'], ['#2f7bff', 5, 'Blue'], ['#7a4ff0', 7, 'Violet'], ['#f5f5f5', 10, 'White']];
 
+// Body measures show only for a questline they belong to, or when you ask for them. Hidden ones stay saved.
+const shows = { reach: () => goalOn('split') || goalOn('sidesplit'), waist: () => goalOn('lsit'), weight: () => settings().track.includes('weight') };
+
 /* ---------- history, XP, streak ---------- */
 const hasWork = r => !!r && Object.keys(r.q).length + Object.keys(r.l).length > 0;
 let H;   // rebuilt whenever data changes
 function index() {
+  kept = null;
   const days = {};
   for (const { day, key, d } of Store.all()) {
     if (day === 'profile') continue;
@@ -53,7 +58,7 @@ function rng(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.cha
 function target(ex, day, light) {
   const s = settings(), last = Object.keys(H.days).filter(d => d < day && H.days[d].q[ex.id]?.feel && !H.days[d].q[ex.id].light).sort().pop(), q = last && H.days[last].q[ex.id];
   const cap = wantedBy(ex.id) && TREE[ex.id][0];
-  let t = q ? q.target + ({ easy: ex.step * (cap ? 2 : 1), hard: -ex.step }[q.feel] ?? (cap ? ex.step : 0)) : ex.base[s.level - 1];
+  let t = q ? q.target + ({ easy: ex.step * (cap ? 2 : 1), hard: QUESTS[ex.id]?.flat ? 0 : -ex.step }[q.feel] ?? (cap ? ex.step : 0)) : ex.base[s.level - 1];
   if (q?.w) t = q.target;                     // with a weight logged, the weight moves instead of the reps
   t = Math.min(cap || ex.base[2] * 3, t) * (light ? .7 : 1);
   return Math.max(1, ex.unit === 'sec' && ex.step >= 5 ? Math.max(5, Math.round(t / 5) * 5) : Math.round(t));
@@ -71,8 +76,9 @@ function ranked(cat, day, salt = '') {
   return EXERCISES.filter(e => (e.cat === cat || e.pat === cat) && !e.skill && (e.lvl || 1) <= settings().level && allowed(e, placeOf(day))).map(e => ({ e, s: (last[e.id] || 7) + r() * 5 + (e.cat === 'cardio' && gearOf(e).includes('gym') ? 12 : 0) })).sort((a, b) => b.s - a.s).map(x => x.e);
 }
 const isRest = day => { const log = Store.get('profile', 'set:rest')?.log; return (log ? log.filter(x => x.from <= day).pop().v : DEFAULTS.rest).includes(parse(day).getDay()); };
+const perDay = () => ({ 10: 3, 20: 5, 30: 7 })[settings().minutes];
 function makePlan(day, keep = [], salt = '') {
-  const s = settings(), place = placeOf(day), count = { 10: 3, 20: 5, 30: 7 }[s.minutes], ids = [...keep], room = () => ids.length < (isRest(day) ? 2 : count);
+  const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], room = () => ids.length < (isRest(day) ? 2 : count);
   const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place)) { ids.push(id); return true; } };
   if (!isRest(day)) {
     const n = Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5), turn = n >> 1;
@@ -86,7 +92,7 @@ function makePlan(day, keep = [], salt = '') {
     }
     let todays = Object.keys(QUESTS).filter(g => goalOn(g) && QUESTS[g].day === n % 2);
     todays = todays.map((_, i) => todays[(i + turn) % todays.length]);
-    const moves = todays.map(g => questMoves(g, turn, place));
+    const moves = todays.map(g => questMoves(g, turn, place, todays.length));
     for (const m of moves) m.some(add);
     for (const m of moves) if (count - ids.length > (count > 3 ? 1 : 0)) m.some(add);
   }
@@ -143,7 +149,7 @@ const picks = (name, opts, val, type = 'radio') => `<div class="pick">${opts.map
 
 const withW = (ex, kg) => ex.load && kg ? ` at ${showW(kg)} ${uW()}` : '';
 function viewToday() {
-  const p = plan(cur), done = H.days[cur]?.q || {}, left = p.ids.filter(i => !done[i]), nx = EX[left[0]], isT = cur === today(), rest = isRest(cur), c = H.days[cur]?.checkin || {}, s = settings();
+  const p = plan(cur), done = H.days[cur]?.q || {}, left = p.ids.filter(i => !done[i]), nx = EX[left[0]], isT = cur === today(), rest = isRest(cur), c = H.days[cur]?.checkin || {}, s = settings(), measures = ['weight', 'reach', 'waist'].filter(k => shows[k]());
   const show = nx || EX[p.ids[p.ids.length - 1]], n = p.ids.length - left.length, extra = Object.keys(done).filter(i => !p.ids.includes(i));
   const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
   return `<section class="hero"><div class="band">
@@ -160,7 +166,7 @@ function viewToday() {
     <ul class="quests">${p.ids.concat(extra).map(card).join('')}</ul></section>
   <section class="band"><h2>Quick check-in</h2><form id="checkin" class="two">
     <div class="fields"><fieldset><legend>Energy, from 1 (drained) to 5 (great)</legend>${picks('energy', [1, 2, 3, 4, 5].map(i => [i, i]), c.energy)}</fieldset><fieldset><legend>Soreness, from 1 (none) to 5 (very sore)</legend>${picks('sore', [1, 2, 3, 4, 5].map(i => [i, i]), c.sore)}</fieldset><label>Sleep, hours<input id="sleep" type="number" inputmode="decimal" min="0" max="24" step="any" value="${esc(c.sleep)}"></label></div>
-    <div class="fields"><div class="pair"><label>Weight, ${uW()}<input id="weight" type="number" inputmode="decimal" min="0" step="any" value="${showW(c.weight)}"></label><label>Toe reach, ${uL()}<input id="reach" type="number" inputmode="text" step="any" value="${showL(c.reach)}"></label><label>Waist, ${uL()}<input id="waist" type="number" inputmode="decimal" min="0" step="any" value="${showL(c.waist)}"></label></div><small>Toe reach: sit with straight legs and reach forward. Toes are 0, past them is positive, short of them is negative. Waist: measure at your navel, relaxed, after breathing out. Once a week is plenty for both.</small><label>Note<textarea id="note" rows="2" maxlength="1000">${esc(c.note)}</textarea></label></div></form></section>`;
+    <div class="fields">${measures.length ? `<div class="pair">${measures.map(k => `<label>${{ weight: `Weight, ${uW()}`, reach: `Toe reach, ${uL()}`, waist: `Waist, ${uL()}` }[k]}<input id="${k}" type="number" inputmode="${k === 'reach' ? 'text' : 'decimal'}" ${k === 'reach' ? '' : 'min="0"'} step="any" value="${k === 'weight' ? showW(c.weight) : showL(c[k])}"></label>`).join('')}</div>` : ''}${shows.reach() ? '<small>Toe reach: sit with straight legs and reach forward. Toes are 0, past them is positive, short of them is negative. Once a week is plenty.</small>' : ''}${shows.waist() ? '<small>Waist: measure at your navel, relaxed, after breathing out. Once a week is plenty.</small>' : ''}<label>Note<textarea id="note" rows="2" maxlength="1000">${esc(c.note)}</textarea></label></div></form></section>`;
 }
 // Typing is saved after a short pause, and at once when you leave the field or the page.
 let late = null;
@@ -190,9 +196,9 @@ function viewProgress() {
   return `<section class="hero"><div class="band" style="display:block"><h1>${H.quests ? `${H.quests} quest${H.quests === 1 ? '' : 's'} finished` : 'Your progress starts here'}</h1><div class="score"><span><b>${H.xp}</b><small>total XP</small></span><span><b>${H.streak}</b><small>current streak</small></span><span><b>${maxStreak()}</b><small>best streak</small></span><span><b>${H.perfect}</b><small>full days</small></span></div></div></section>
   ${comparison()}
   <section class="band two"><div><h2>Active minutes, last 14 days</h2><p class="read" id="read-bars">${Math.round(m.reduce((a, b) => a + b))} minutes in total. Estimated from quest targets, not counting lifts.</p><div class="bars">${ds.map((d, i) => `<button data-bar="${nice(d)}: ${Math.round(m[i])} min" aria-label="${nice(d)}: ${Math.round(m[i])} minutes"><i style="height:${m[i] / top * 100}%"></i></button>`).join('')}</div><div class="ends"><span>${nice(ds[0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
-  ${line('reach', `Toe reach, ${uL()}`, uL(), 'Log your toe reach in the daily check-in to see your flexibility change.')}${line('waist', `Waist, ${uL()}`, uL(), 'Log your waist once a week in the check-in to see the trend for the visible abs questline.')}${line('weight', `Weight, ${uW()}`, uW(), 'Log your weight in the check-in if you want to track it. It is optional.')}</section>
+  ${shows.reach() ? line('reach', `Toe reach, ${uL()}`, uL(), 'Log your toe reach in the daily check-in to see your flexibility change.') : ''}${shows.waist() ? line('waist', `Waist, ${uL()}`, uL(), 'Log your waist once a week in the check-in to see the trend for the visible abs questline.') : ''}${shows.weight() ? line('weight', `Weight, ${uW()}`, uW(), 'Log your weight in the check-in if you want to track it. It is optional.') : ''}</section>
   <section class="band"><h2>Badges</h2><div class="badges">${badges.map(([a, b, w]) => `<div class="${w ? 'won' : ''}"><h3>${a}</h3><small>${w ? 'Earned' : b}</small></div>`).join('')}</div></section>
-  <section class="band"><h2>History</h2><div class="row" style="margin:12px 0"><button data-csv="workouts">Download quests CSV</button><button data-csv="lifts">Download lifts CSV</button><button data-csv="checkins">Download check-ins CSV</button></div><details><summary>Show every day</summary><div class="scroll"><table><thead><tr><th>Day<th>Quests<th>Min<th>Check-in</thead><tbody>${best.reverse().map(d => { const r = H.days[d], c = r.checkin || {}; return `<tr><td>${d}<td>${Object.keys(r.q).map(i => EX[i].name).concat(Object.values(r.l).map(l => esc(l.name))).join(', ') || 'None'}<td>${Math.round(minutesOn(d))}<td>${esc([c.sleep != null && c.sleep + ' h sleep', c.energy && 'energy ' + c.energy, c.sore && 'soreness ' + c.sore, c.weight != null && showW(c.weight) + ' ' + uW(), c.reach != null && 'reach ' + showL(c.reach) + ' ' + uL(), c.waist != null && 'waist ' + showL(c.waist) + ' ' + uL(), c.note].filter(Boolean).join(', '))}`; }).join('')}</tbody></table></div></details></section>`;
+  <section class="band"><h2>History</h2><div class="row" style="margin:12px 0"><button data-csv="workouts">Download quests CSV</button><button data-csv="lifts">Download lifts CSV</button><button data-csv="checkins">Download check-ins CSV</button></div><details><summary>Show every day</summary><div class="scroll"><table><thead><tr><th>Day<th>Quests<th>Min<th>Check-in</thead><tbody>${best.reverse().map(d => { const r = H.days[d], c = r.checkin || {}; return `<tr><td>${d}<td>${Object.keys(r.q).map(i => EX[i].name).concat(Object.values(r.l).map(l => esc(l.name))).join(', ') || 'None'}<td>${Math.round(minutesOn(d))}<td>${esc([c.sleep != null && c.sleep + ' h sleep', c.energy && 'energy ' + c.energy, c.sore && 'soreness ' + c.sore, shows.weight() && c.weight != null && showW(c.weight) + ' ' + uW(), shows.reach() && c.reach != null && 'reach ' + showL(c.reach) + ' ' + uL(), shows.waist() && c.waist != null && 'waist ' + showL(c.waist) + ' ' + uL(), c.note].filter(Boolean).join(', '))}`; }).join('')}</tbody></table></div></details></section>`;
 }
 function maxStreak() {
   const act = Object.keys(H.days).filter(d => hasWork(H.days[d])).sort(); let best = 0, n = 0, prev;
@@ -232,6 +238,7 @@ function viewSetup() {
     <fieldset><legend>Home inventory</legend><small>Tick what you have. Home quests only use these.</small>${picks('home', HOME_GEAR.map(g => [g, GEAR[g]]), s.home, 'checkbox')}</fieldset>
     <fieldset><legend>My gym also has</legend><small>Machines, weights, mats, a bar and benches are assumed.</small>${picks('gym', [['pole', GEAR.pole]], s.gym, 'checkbox')}</fieldset>
     <fieldset><legend>Go easy on</legend>${picks('avoid', [['knees', 'Knees'], ['wrists', 'Wrists'], ['shoulders', 'Shoulders'], ['back', 'Lower back'], ['impact', 'No jumping']], s.avoid, 'checkbox')}</fieldset>
+    <fieldset><legend>Also track</legend><small>Toe reach and waist appear when you start a split or visible abs questline.</small>${picks('track', [['weight', 'Body weight']], s.track, 'checkbox')}</fieldset>
     <fieldset><legend>Units</legend>${picks('units', [['metric', 'kg and cm'], ['imperial', 'lb and in']], s.units)}</fieldset>
     <fieldset><legend>Timer sounds</legend>${picks('sound', [['on', 'On'], ['off', 'Off']], s.sound ? 'on' : 'off')}</fieldset>
     <div class="kits"><h3>Coach's shirt</h3><div class="row" style="margin-top:8px">${KITS.map(([c, l, n]) => `<button type="button" data-kit="${c}" style="background:${c};color:#1b1440" ${H.level < l ? 'disabled' : ''} aria-pressed="${s.kit === c}" aria-label="${n}${H.level < l ? `, unlocks at level ${l}` : ''}">${H.level < l ? l : ''}</button>`).join('')}</div><small>Numbers show the level that unlocks each one.</small></div></div></form>
