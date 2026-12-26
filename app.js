@@ -18,7 +18,7 @@ function setting(o) {
   // Weight targets follow body weight and units. Remember which applied when, so earned milestones stand.
   const z = { ...settings(), ...o };
   if (('bw' in o || 'units' in o) && z.bw) {
-    const log = Store.get('profile', 'set:sizes')?.log || [], last = log[log.length - 1], again = last?.on === today() && !('units' in o);   // a second change today corrects the first
+    const was = settings(), log = Store.get('profile', 'set:sizes')?.log || (was.bw ? [{ from: '', on: '', bw: was.bw, units: was.units }] : []), last = log[log.length - 1], again = last?.on === today() && !('units' in o);   // a second change today corrects the first
     const from = !last ? '' : again ? last.from : hasWork(H.days[today()]) ? shift(today(), 1) : today();
     Store.put('profile', 'set:sizes', { log: [...(again ? log.slice(0, -1) : log), { from, on: today(), bw: z.bw, units: z.units }] });
   }
@@ -300,6 +300,7 @@ function drawPlayer(full) {
     finish: `<h2>How did that feel?</h2><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div>`,
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+  dlg.classList.toggle('busy', P.phase !== 'ready' || P.round > 0);
   if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
   const had = $('#work').contains(document.activeElement) && sig(document.activeElement);
   $('#work').innerHTML = work; if (had) ($(had, $('#work')) || $('#work .go, #work button'))?.focus();

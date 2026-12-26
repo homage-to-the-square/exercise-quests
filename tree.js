@@ -24,7 +24,11 @@ const mastered = id => H.mastered.has(id), open = id => TREE[id][3].every(master
 const path = g => { const out = [], visit = id => { if (out.includes(id)) return; TREE[id][3].forEach(visit); out.push(id); }; visit(g); return out; };
 const nextUp = g => path(g).filter(id => !mastered(id) && open(id));
 // The milestone an exercise is working toward: [questline, node], from the questlines that are on.
-function wanted(ex) { for (const g in QUESTS) if (goalOn(g)) { const id = path(g).find(i => !mastered(i) && exOf(i).id === ex); if (id) return [g, id]; } }
+// When cardio questlines share an exercise, the one asking for the longest session leads, so none of them stalls.
+function wanted(ex) {
+  const all = []; for (const g in QUESTS) if (goalOn(g)) { const id = path(g).find(i => !mastered(i) && exOf(i).id === ex); if (id) all.push([g, id]); }
+  return treeOf(all[0]?.[1] || 'hang') === 'cardio' ? all.reduce((a, b) => TREE[b[1]][0] > TREE[a[1]][0] ? b : a) : all[0];
+}
 const wantedBy = ex => wanted(ex)?.[0];
 const goalTag = id => { const g = wantedBy(id); return g && `${QUESTS[g].name} questline`; };
 // A day counts when the target was met: as a quest that did not feel too hard, or, for weights, in enough sets on the Lifts page.
