@@ -14,7 +14,7 @@ const WEEKS = {
 const typical = id => { const [n, m] = TREE[id][4]?.weeks || [], [a, b, c, d] = WEEKS[id] || [n, n, m, m], f = (settings().level - 1) / 2; return (a + b) / 2 * (1 - f) + (c + d) / 2 * f; };
 // Share of a move already done, from your best solid session. A big skill counts only when it is mastered.
 function share(id) {
-  if (mastered(id)) return 1; if (QUESTS[id]) return 0; if (passes(id)) return .9;
+  if (mastered(id)) return 1; if (QUESTS[id] || TREE[id][4]?.min) return 0; if (passes(id)) return .9;
   const ex = exOf(id), kg = loadGoal(id), since = Store.get('profile', 'node:' + id)?.since || '', days = Object.keys(H.days).filter(d => d >= since);
   if (TREE[id][4]?.w) {              // weights: from the last milestone, or half the target, up to the target, compared as one-rep maxes
     if (!kg) return 0;

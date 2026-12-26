@@ -30,15 +30,17 @@ const goalTag = id => { const g = wantedBy(id); return g && `${QUESTS[g].name} q
 // A day counts when the target was met: as a quest that did not feel too hard, or, for weights, in enough sets on the Lifts page.
 function passes(id) {
   const since = Store.get('profile', 'node:' + id)?.since || '', ex = exOf(id), reps = TREE[id][0], heavy = TREE[id][4]?.w, now = heavy && loadGoal(id), log = heavy && Store.get('profile', 'set:sizes')?.log || [];
+  if (TREE[id][4]?.km) return Object.keys(H.days).filter(d => d >= since && covers(id, d)).length;
   // A weight counts if it met the target of that day or today's target.
   const goalOf = d => { const z = log.filter(x => x.from <= d).pop(); return Math.min(now || Infinity, z ? loadGoal(id, z) : Infinity); };
   return Object.keys(H.days).filter(d => { if (d < since) return false; const q = H.days[d].q[ex.id]; const kg = heavy && goalOf(d), enough = w => !heavy || w >= kg - .05; return q?.feel && q.feel !== 'hard' && q.target >= reps && enough(q.w) || heavy && liftSets(ex, d).filter(x => x.r >= reps && enough(x.w)).length >= ex.sets; }).length;
 }
 const liftSets = (ex, d) => Object.values(H.days[d].l).filter(l => l.type === 'wr' && l.name.toLowerCase() === ex.name.toLowerCase()).flatMap(l => l.sets);
 
+const once = id => QUESTS[id] || TREE[id][4]?.km;
 // Mastery comes from your history, or from marking a move yourself. A mastered move implies the ones before it.
 function indexTree() {
-  H.mastered = new Set(); H.earned = Object.keys(TREE).filter(id => passes(id) >= (QUESTS[id] ? 1 : 2));
+  H.mastered = new Set(); H.earned = Object.keys(TREE).filter(id => passes(id) >= (once(id) ? 1 : 2));
   const mark = Object.fromEntries(Object.keys(TREE).map(id => [id, Store.get('profile', 'node:' + id)?.done])), memo = {};
   const has = id => memo[id] ??= mark[id] || H.earned.includes(id) || (mark[id] !== false && (KIDS[id] || []).some(has)) || false;
   for (const id in TREE) if (has(id)) H.mastered.add(id);
@@ -52,9 +54,13 @@ function questMoves(g, turn, place, lines) {
   return [...list.filter(gymOnly), ...list.filter(id => !gymOnly(id)), ...path(g).filter(mastered).reverse()].map(exOf).filter(ex => allowed(ex, place)).map(ex => ex.id);
 }
 
+// A distance step: the whole distance in one go, at the target pace or faster. Half a percent of slack covers rounded miles.
+const covers = (id, d) => { const { ex, km, min } = TREE[id][4]; return Object.values(H.days[d].l).some(l => l.type === 'd' && [TIMED[ex], EX[ex].name].includes(l.name) && l.sets.some(s => s.km >= km * .995 && (!min || s.min > 0 && s.min * km / s.km <= min * 1.005))); };
+
 const Z = 1.2;
 let tab = 'cal', sel = 'start', zoom = innerWidth < 700 ? .7 : .85, view = null;
-const fmtN = id => fmt(exOf(id), TREE[id][0]) + (TREE[id][4]?.w ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w}× your body weight` : '');
+const limit = m => m < 60 ? m % 1 ? `${Math.floor(m)}:${String(Math.round(m % 1 * 60)).padStart(2, '0')} min (log it as ${m})` : m + ' min' : `${Math.floor(m / 60)} h ${m % 60 ? m % 60 + ' min' : ''}`.trim();
+const fmtN = id => TREE[id][4]?.km ? `${TREE[id][4].km} km${imperial() ? ` (${(TREE[id][4].km / 1.609344).toFixed(1)} miles)` : ''} in one go${TREE[id][4].min ? `, in ${limit(TREE[id][4].min)} or less` : ', at any pace'}` : fmt(exOf(id), TREE[id][0]) + (TREE[id][4]?.w ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w}× your body weight` : '');
 const unsized = id => TREE[id][4]?.w && !loadGoal(id);
 const stateOf = id => mastered(id) ? 'Mastered' : open(id) ? 'Open' : 'Locked';
 const ABOUT = {
@@ -79,11 +85,11 @@ function panel() {
   if (!TREE[sel]) return '<h2>Pick a node</h2><p>The large nodes are the big skills. Tap one to see the questline that leads to it.</p>';
   const ex = exOf(sel), q = QUESTS[sel], n = passes(sel), got = mastered(sel);
   const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(exOf(i), 'home')))];
-  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(sel)}${q ? '' : ' on two days'}.${n ? ' One day done.' : ''}`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
+  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(sel)}${once(sel) ? '' : ' on two days'}.${TREE[sel][4]?.km ? ` Log it on the Lifts page as "${TIMED[ex.id]}". Daily quests are your easy practice, up to ${TREE[sel][0]} min.` : ''}${n ? ' One day done.' : ''}`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
     ${got ? '' : `<p><b>${etaText(sel, true)}</b></p>`}
     ${need.map(g => g === 'gym' ? '<p>This needs a gym.</p>' : `<p>To do this at home: ${GEAR[g].toLowerCase()}. <button class="plain" data-have="${g}">I have this at home</button>${gearAt('gym').includes(g) ? '' : ' Your gym list does not include it either.'}</p>`).join('')}
     ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${nodeName(i)}${mastered(i) ? ' ✓' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
-    <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}<button data-open="${ex.id}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button></div>`;
+    <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}${TREE[sel][4]?.km && !got ? `<button data-try="${ex.id}">Log a try</button>` : ''}<button data-open="${ex.id}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button></div>`;
 }
 function placeTree() {                 // keep the map where it was; centre it the first time
   const t = $('#treemap'); if (!t) return;
@@ -99,6 +105,7 @@ function treeClick(d) {
   if (d.node) { sel = d.node; render(); if (d.jump) { centre(sel); $('#treemap').scrollIntoView({ block: 'center' }); } }
   else if (d.zoom) { const t = $('#treemap'), old = zoom, c = [(t.scrollLeft + t.clientWidth / 2) / old, (t.scrollTop + t.clientHeight / 2) / old]; zoom = Math.min(1.2, Math.max(.4, zoom + d.zoom * .15)); view = [c[0] * zoom - t.clientWidth / 2, c[1] * zoom - t.clientHeight / 2]; render(); }
   else if (d.goal) { const on = goalOn(d.goal); setting({ goals: on ? settings().goals.filter(g => g !== d.goal) : [...settings().goals, d.goal] }); toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[d.goal].name} questline started.${unsized(d.goal) ? ' Enter your body weight at the top so milestones can count.' : ''}`); }
+  else if (d.try) { L = { ...blank(), name: TIMED[d.try], type: 'd' }; location.hash = 'lifts'; }
   else if (d.have) { setting({ home: [...settings().home, d.have] }); replan(today()); }
   else if (d.mark) Store.put('profile', 'node:' + d.mark, mastered(d.mark) ? { done: false, since: shift(today(), 1) } : { done: true, since: '' });
   else return false;

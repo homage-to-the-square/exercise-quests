@@ -73,7 +73,7 @@ function longGoal(ex, day, grow) {
   const longs = logs.filter(x => x.q.target >= best * .85 || x.q.feel === 'hard' && x.q.target > best * .6 + .5), last = longs.map(x => x.d).sort().pop();
   if (last > shift(day, -7)) return best * .6;
   const feel = H.days[last].q[ex.id].feel;
-  return feel === 'hard' ? best * .9 : last < shift(day, -14) || !(grow || feel === 'easy') ? best : best * ex.grow;
+  return feel === 'hard' ? best * .9 : last < shift(day, -14) || !(grow || feel === 'easy') ? best : best * (best >= 90 ? Math.min(ex.grow, 1.1) : ex.grow);
 }
 function target(ex, day, light) {
   const s = settings(), last = Object.keys(H.days).filter(d => d < day && H.days[d].q[ex.id]?.feel && !H.days[d].q[ex.id].light).sort().pop(), q = last && H.days[last].q[ex.id];

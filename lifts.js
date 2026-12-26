@@ -92,7 +92,7 @@ function saveLift() {
   if (moved) Store.put(L.from.day, 'l:' + L.from.id, { gone: true });
   L = { ...blank(), day };
   const had = H.mastered; Store.put(day, 'l:' + id, { name, type, sets: merged });
-  if (cheer(had, EXERCISES.find(e => e.name.toLowerCase() === name.toLowerCase()))) return;
+  if (cheer(had, EXERCISES.find(e => [e.name, TIMED[e.id]].some(n => n?.toLowerCase() === name.toLowerCase())))) return;
   if (top && best > top * 1.0001) { party(); toast('New personal best!'); } else toast('Saved');
 }
 const goodSets = d => !d.gone && TYPES[d.type] && Array.isArray(d.sets) && d.sets.length;
