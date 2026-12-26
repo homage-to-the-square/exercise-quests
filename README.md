@@ -1,6 +1,6 @@
 # Daily quest
 
-A fitness game: daily quests, a skill tree with questlines you choose, animated guides, a lift log, and week / month / year comparisons. Plain HTML, CSS and JavaScript with no build step.
+A fitness game: daily quests for home or the gym, a skill tree with questlines you choose, animated guides, a lift log, and week / month / year comparisons. Plain HTML, CSS and JavaScript with no build step.
 
 Try it right away by opening `index.html` in a browser. Without the steps below, data stays in that one browser.
 
@@ -27,8 +27,8 @@ The code is public. Your workouts, chosen questlines and settings are not, becau
 - Free Supabase projects pause after a stretch without use (about a week). You can resume from their dashboard, and your devices keep a local copy.
 - Changes save on the device first and sync when online. If two devices change the same thing, the newest edit wins.
 - Export CSVs from Progress now and then as a backup.
-- Skill tree targets are in `tree.js`. They are rules of thumb, so edit them freely. New guides go in `exercises.js`.
+- Skill tree targets are in `tree.js`. They are rules of thumb, so edit them freely. New guides go in `exercises.js`, and moves with weights or machines in `gym.js`.
 
 ## Files
 
-`exercises.js`, `skills.js` content · `figure.js` animated coach · `store.js` saving and syncing · `tree.js` skill tree · `lifts.js` lift log, comparisons, videos · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)
+`exercises.js`, `skills.js`, `gym.js` content · `figure.js` animated coach · `store.js` saving and syncing · `tree.js` skill tree · `lifts.js` lift log, comparisons, videos · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)

@@ -18,7 +18,6 @@ const QUESTS = {
   handstand: { name: 'Handstand', day: 1 }, flag: { name: 'Human flag', day: 1 }, sidesplit: { name: 'Side split', day: 1 }, pistol: { name: 'Pistol squat', day: 1 }, fullbridge: { name: 'Full backbend', day: 1 },
 };
 const KIDS = {}; for (const id in TREE) for (const p of TREE[id][3]) (KIDS[p] ||= []).push(id);
-const GEAR = { bar: 'pull-up bar', pole: 'fixed, sturdy pole' };
 const goalOn = g => settings().goals.includes(g);
 const mastered = id => H.mastered.has(id), open = id => TREE[id][3].every(mastered);
 // Everything a big skill builds on, in learning order, ending with the skill itself.
@@ -36,9 +35,11 @@ function indexTree() {
   for (const id in TREE) if (has(id)) H.mastered.add(id);
 }
 // Quest moves for one big skill: what is open now, rotating between branches, then moves to keep sharp.
-function questMoves(g, turn) {
+// At the gym, moves you cannot do at home come first.
+function questMoves(g, turn, place) {
   const now = nextUp(g), k = now.length ? turn % now.length : 0;
-  return [...now.slice(k), ...now.slice(0, k), ...path(g).filter(mastered).reverse()].filter(id => allowed(EX[id]));
+  const list = [...now.slice(k), ...now.slice(0, k)], gymOnly = id => place === 'gym' && lacks(EX[id], 'home').length > 0;
+  return [...list.filter(gymOnly), ...list.filter(id => !gymOnly(id)), ...path(g).filter(mastered).reverse()].filter(id => allowed(EX[id], place));
 }
 
 const Z = 1.2;
@@ -57,10 +58,10 @@ function viewTree() {
 }
 function panel() {
   if (!TREE[sel]) return '<h2>Pick a node</h2><p>The large nodes are the big skills. Tap one to see the questline that leads to it.</p>';
-  const ex = EX[sel], q = QUESTS[sel], n = passes(sel), got = mastered(sel), lack = !settings().gear.includes(ex.gear) && ex.gear;
-  const need = q ? [...new Set(path(sel).map(i => EX[i].gear).filter(g => g && !settings().gear.includes(g)))] : lack ? [lack] : [];
+  const ex = EX[sel], q = QUESTS[sel], n = passes(sel), got = mastered(sel);
+  const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(EX[i], 'home')))];
   return `<h2>${q ? q.name : ex.name}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(ex, TREE[sel][0])}${q ? '' : ' on two days'}.${n ? ' One day done.' : ''}`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => EX[i].name.toLowerCase()).join(' and ')}.` : ''}</p>
-    ${need.map(g => `<p>Needs a ${GEAR[g]}. <button class="plain" data-have="${g}">I have one</button></p>`).join('')}
+    ${need.map(g => `<p>To do this at home: ${GEAR[g].toLowerCase()}. <button class="plain" data-have="${g}">I have this at home</button>${gearAt('gym').includes(g) ? '' : ' Your gym list does not include it either.'}</p>`).join('')}
     ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${EX[i].name}${mastered(i) ? ' ✓' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
     <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}<button data-open="${sel}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button></div>`;
 }
@@ -78,7 +79,7 @@ function treeClick(d) {
   if (d.node) { sel = d.node; render(); if (d.jump) { centre(sel); $('#treemap').scrollIntoView({ block: 'center' }); } }
   else if (d.zoom) { const t = $('#treemap'), old = zoom, c = [(t.scrollLeft + t.clientWidth / 2) / old, (t.scrollTop + t.clientHeight / 2) / old]; zoom = Math.min(1.2, Math.max(.4, zoom + d.zoom * .15)); view = [c[0] * zoom - t.clientWidth / 2, c[1] * zoom - t.clientHeight / 2]; render(); }
   else if (d.goal) { const on = goalOn(d.goal); setting({ goals: on ? settings().goals.filter(g => g !== d.goal) : [...settings().goals, d.goal] }); toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[d.goal].name} questline started`); }
-  else if (d.have) setting({ gear: [...settings().gear, d.have] });
+  else if (d.have) { setting({ home: [...settings().home, d.have] }); replan(today()); }
   else if (d.mark) Store.put('profile', 'node:' + d.mark, mastered(d.mark) ? { done: false, since: shift(today(), 1) } : { done: true, since: '' });
   else return false;
   return true;

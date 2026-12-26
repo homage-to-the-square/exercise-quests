@@ -29,12 +29,17 @@ function figureInner(ex, t, kit) {
     return `<g class="${i ? 'far' : 'near'}"><path class="skin" d="M${P(o.h)}L${P(j)}L${P(end)}"/><path class="short" d="M${P(o.h)}L${P(half)}"/><path class="shoe" d="M${P(end)}L${P(toe)}"/></g>`;
   };
   const arm = i => { const { j, end } = joint(neck, o.d[i], ARM, o.e[i]); return `<path class="skin arm ${i ? 'far' : 'near'}" d="M${P(neck)}L${P(j)}L${P(end)}"/>`; };
+  // Weights, handles and cables follow the hands (or shoulders, hips and feet).
+  const hand = i => joint(neck, o.d[i], ARM, o.e[i]).end, ring = (p, r) => `<circle class="plate" cx="${n(p[0])}" cy="${n(p[1])}" r="${r}"/>`, bell = p => `<path class="bell" d="M${n(p[0] - 7)} ${n(p[1])}h14"/>`;
+  const gear = () => { const a = hand(0), b = hand(1), f = joint(o.h, o.f[0], LEG, o.k[0]).end, k = Math.hypot(f[0] - o.h[0], f[1] - o.h[1]), s = [(f[0] - o.h[0]) / k, (f[1] - o.h[1]) / k], c = [f[0] + s[0] * 9, f[1] + s[1] * 9];
+    return { each: () => bell(b) + bell(a), one: () => ring(a, 9), plate: () => ring(a, 17), back: () => ring([neck[0] - 5, neck[1] + 3], 17), hip: () => ring([o.h[0], o.h[1] - 13], 15), handle: () => ring(a, 4), band: () => `<path class="cable" d="M${P(a)}L${P(b)}"/>`, sled: () => `<path class="sled" d="M${n(c[0] - s[1] * 24)} ${n(c[1] + s[0] * 24)}L${n(c[0] + s[1] * 24)} ${n(c[1] - s[0] * 24)}"/>` }[ex.hold]?.() || ''; };
+  const cable = ex.cable ? `<path class="cable" d="M${P(hand(0))}L${P(ex.cable)}"/>` : '';
   const H = o.H.toFixed(1), front = o.k[0] < 0;   // front view: arms go behind the head
   const [kind, x, y, w] = ex.prop || [];
   const prop = { wall: `<rect class="wall" x="${x}" y="-60" width="12" height="221"/>`, box: `<rect class="wall" x="${x}" y="${y}" width="${w}" height="${161 - y}" rx="3"/>`, bar: `<path class="post" d="M${x} ${y}V160"/><circle class="grip" cx="${x}" cy="${y}" r="5"/>`, pole: `<path class="pole" d="M${x} -40V160"/>` }[kind] || '';
   return `${prop}<ellipse class="shade" cx="${n(kind === 'bar' || kind === 'pole' ? 122 : (o.h[0] + neck[0] + o.f[0][0]) / 3)}" cy="162" rx="58" ry="4"/>` +
-    arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
-    `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0));
+    cable + arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
+    `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0)) + gear();
 }
 const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${figureInner(ex, t)}</svg>`;
 

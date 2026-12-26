@@ -14,7 +14,7 @@ function strengthHistory() {
   for (const day in H.days) {
     const r = H.days[day];
     for (const l of Object.values(r.l)) for (const s of l.sets) add(l.name, l.type, day, metric[l.type](s));
-    for (const id in r.q) if (EX[id].unit !== 'min') add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
+    for (const id in r.q) if (EX[id].load) { if (r.q[id].w) add(EX[id].name, 'wr', day, e1rm({ w: r.q[id].w, r: r.q[id].target })); } else if (EX[id].unit !== 'min') add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
   }
   return Object.values(out).map(o => ({ ...o, pts: Object.keys(o.by).sort().map(d => ({ d, v: o.by[d] })) })).filter(o => o.pts.length);
 }
