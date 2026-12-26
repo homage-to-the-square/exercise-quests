@@ -185,7 +185,7 @@ function viewToday() {
   const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
   return `<section class="hero"><div class="band">
     <div class="stage" data-anim="${show.id}"></div>
-    <div class="daybar"><button data-day="-1" aria-label="Previous day">‹</button><span>${isT ? 'Today, ' : ''}${nice(cur, { weekday: 'short', month: 'short', day: 'numeric' })}</span><button data-day="1" aria-label="Next day" ${isT ? 'disabled' : ''}>›</button><a class="setuplink" href="#setup">Setup</a></div>
+    <div class="daybar"><button data-day="-1" aria-label="Previous day">‹</button><span>${isT ? 'Today, ' : ''}${nice(cur, { weekday: 'short', month: 'short', day: 'numeric' })}</span><button data-day="1" aria-label="Next day" ${isT ? 'disabled' : ''}>›</button></div>
     <div>${picks('place', [['home', 'At home'], ['gym', 'At the gym']], placeOf(cur))}<h1 style="margin-top:14px">${nx ? (rest && !n ? 'Rest day. Stretch if you like' : nx.name) : 'Every quest done'}</h1>
       <p>${nx ? `${goalTag(nx.id) ? goalTag(nx.id) + '. ' : ''}${fmt(nx, goal(nx, cur))}${withW(nx, weightGoal(nx, cur))}. ${nx.works}.` : 'Nice work. Pick anything from Guides if you want more.'}</p>
       ${nx ? `<button class="go big" data-open="${nx.id}">${n ? 'Next quest' : 'Start'}</button>` : ''}
