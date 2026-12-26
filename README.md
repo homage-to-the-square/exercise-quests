@@ -27,8 +27,8 @@ The code is public. Your workouts, chosen questlines and settings are not, becau
 - Free Supabase projects pause after a stretch without use (about a week). You can resume from their dashboard, and your devices keep a local copy.
 - Changes save on the device first and sync when online. If two devices change the same thing, the newest edit wins.
 - Export CSVs from Progress now and then as a backup.
-- Skill tree targets are in `tree.js` (calisthenics) and `milestones.js` (strength and cardio). They are rules of thumb, so edit them freely. The typical weeks behind the ETAs are in `eta.js`. New guides go in `exercises.js`, and moves with weights or machines in `gym.js`.
+- Skill tree targets are in `tree.js` (calisthenics) and `milestones.js` (strength and cardio). They are rules of thumb, so edit them freely. The typical weeks behind the ETAs are in `eta.js`. New guides go in `exercises.js`, and moves with weights or machines in `gym.js`. The second camera angle of the animations is worked out in `view.js`, where `WIDE` sets how far apart hands and feet are. Setup can switch it off.
 
 ## Files
 
-`exercises.js`, `skills.js`, `gym.js` content · `figure.js` animated coach · `store.js` saving and syncing · `tree.js` calisthenics tree and tree page · `milestones.js` strength and cardio trees · `eta.js` ETAs · `lifts.js` lift log, comparisons, videos · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)
+`exercises.js`, `skills.js`, `gym.js` content · `figure.js` animated coach · `view.js` its second angle · `store.js` saving and syncing · `tree.js` calisthenics tree and tree page · `milestones.js` strength and cardio trees · `eta.js` ETAs · `lifts.js` lift log, comparisons, videos · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)

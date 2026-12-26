@@ -48,14 +48,14 @@ let raf = 0;
 // Animate every [data-anim] element on screen; with reduced motion, show start and finish instead.
 function animateFigures() {
   cancelAnimationFrame(raf);
-  const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) }));
-  for (const { el, ex } of list) el.innerHTML = still.matches ? figure(ex, 0) + figure(ex, 1) : figure(ex, 0);
+  const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) })), both = settings().views === 2;
+  for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
   if (still.matches || !list.length) return;
-  const svgs = list.map(({ el, ex }) => ({ svg: el.firstChild, ex })), t0 = performance.now();
+  const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i ? cornerInner : figureInner }))), t0 = performance.now();
   const tick = now => {
-    for (const { svg, ex } of svgs) {
+    for (const { svg, ex, draw } of svgs) {
       const c = -Math.cos((now - t0) / 1000 / (ex.sp || 2.6) * 2 * Math.PI), k = Math.max(-1, Math.min(1, c * 1.25));
-      svg.innerHTML = figureInner(ex, (Math.sin(k * Math.PI / 2) + 1) / 2);
+      svg.innerHTML = draw(ex, (Math.sin(k * Math.PI / 2) + 1) / 2);
     }
     raf = requestAnimationFrame(tick);
   };
