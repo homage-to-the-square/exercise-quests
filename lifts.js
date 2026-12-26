@@ -1,4 +1,4 @@
-// Lift log, long-term comparison and video slots. Uses helpers from app.js.
+// Lift log and long-term comparison. Uses helpers from app.js.
 const slug = s => s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 45);
 const TYPES = { wr: 'Weight and reps', r: 'Reps only', t: 'Time held', d: 'Distance and time' };
 const e1rm = s => s.r <= 1 ? s.w * s.r : s.w * (1 + s.r / 30);              // Epley estimate of a one-rep max
@@ -96,20 +96,3 @@ function saveLift() {
   if (top && best > top * 1.0001) { party(); toast('New personal best!'); } else toast('Saved');
 }
 const goodSets = d => !d.gone && TYPES[d.type] && Array.isArray(d.sets) && d.sets.length;
-
-/* ---------- video slot ---------- */
-// Accepts a direct video file, Vimeo or YouTube link. Anything else is refused.
-function parseVideo(raw) {
-  let u; try { u = new URL(raw.trim()); } catch { return null; }
-  if (u.protocol !== 'https:') return null;
-  const h = u.hostname.replace(/^(www|m)\./, '');
-  if (/\.(mp4|webm|ogv)$/i.test(u.pathname)) return { kind: 'file', src: u.href };
-  if (h === 'vimeo.com' || h === 'player.vimeo.com') { const m = u.pathname.match(/\/(\d{6,12})(?:\/([0-9a-f]+))?/), k = m?.[2] || u.searchParams.get('h'); return m && { kind: 'vimeo', src: `https://player.vimeo.com/video/${m[1]}?dnt=1${k && /^[0-9a-f]+$/.test(k) ? '&h=' + k : ''}` }; }
-  const y = h === 'youtu.be' ? u.pathname.slice(1) : ['youtube.com', 'youtube-nocookie.com'].includes(h) ? u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1] : null;
-  return y && /^[\w-]{11}$/.test(y) ? { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${y}?rel=0&playsinline=1` } : null;
-}
-function videoSlot(ex) {
-  const v = parseVideo(Store.get('profile', 'v:' + ex.id)?.url || ''), q = encodeURIComponent(ex.name + ' tutorial');
-  if (v) return `<h2>Your video</h2><div class="video">${v.kind === 'file' ? `<video src="${esc(v.src)}" controls loop muted playsinline preload="metadata"></video>` : `<iframe src="${esc(v.src)}" title="${ex.name} video" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div><button class="plain" data-p="unvideo">Remove video</button>`;
-  return `<h2>Add a video</h2><p class="soft" style="margin:6px 0 10px">Found a clip you like? Save its link and it plays here on all your devices. Vimeo and direct .mp4 links are the cleanest. YouTube works but may show ads.</p><form id="vform" class="row"><input id="vurl" type="url" placeholder="https://vimeo.com/…" aria-label="Video link" required style="flex:1 1 220px;width:auto"><button>Save video</button></form><p class="row" style="margin-top:8px"><a href="https://vimeo.com/search?q=${q}" target="_blank" rel="noopener">Search Vimeo</a><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Search YouTube</a></p>`;
-}

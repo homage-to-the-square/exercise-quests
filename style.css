@@ -43,7 +43,6 @@ nav a{flex:1;display:grid;place-items:center;min-height:62px;text-decoration:non
 .lines{list-style:none;padding:0;margin:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}.lines li{display:flex;gap:12px;align-items:center;background:var(--tint);border-radius:18px;padding:14px}.lines .on{background:var(--sun)}.lines .open{flex:1;border:0;padding:0;text-align:start;font-weight:400}.lines .xp{display:block;margin-top:8px}
 .sets{display:grid;gap:8px}.sets>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sets b{width:48px}.sets label{display:flex;align-items:center;gap:6px;font-weight:400}.sets input{width:86px;margin:0}
 .log{list-style:none;padding:0;margin:12px 0 0}.log li{display:flex;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.log li>div{flex:1}
-.video{aspect-ratio:16/9;margin:10px 0;border-radius:16px;overflow:hidden;background:#000}.video>*{width:100%;height:100%;border:0;display:block}
 .two{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
 .fields{display:grid;gap:16px;margin-top:16px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}label,legend{font-weight:600;font-size:15px}label input,label textarea,label select{margin-top:6px;font-weight:400}
 fieldset{border:0;padding:0;margin:0}.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pick label{position:relative}.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}

@@ -299,7 +299,7 @@ function drawPlayer(full) {
     finish: `<h2>How did that feel?</h2><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div>`,
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
-  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px"><b>Warm up for five minutes first.</b> Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div><div id="video" style="margin-top:28px">${videoSlot(ex)}</div></section>`;
+  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px"><b>Warm up for five minutes first.</b> Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div></section>`;
   const had = $('#work').contains(document.activeElement) && sig(document.activeElement);
   $('#work').innerHTML = work; if (had) ($(had, $('#work')) || $('#work .go, #work button'))?.focus();
   showCount();
@@ -333,17 +333,11 @@ dlg.addEventListener('click', async e => {
     case 'stop': clearInterval(ticker); P.phase = 'ready'; return drawPlayer();
     case 'pause': if (P.left != null) { P.end = Date.now() + P.left * 1000; P.left = null; } else P.left = remaining(); return drawPlayer();
     case 'skip': return afterRest();
-    case 'unvideo': Store.put('profile', 'v:' + P.ex.id, { url: '' }); $('#video').innerHTML = videoSlot(P.ex); return;
     case 'setdone': beep(880, 200); return setDone();
   }
 });
 
 dlg.addEventListener('input', e => { if (e.target.id === 'qw') P.kg = e.target.value === '' ? null : imperial() ? +e.target.value / 2.2046226 : +e.target.value; });
-dlg.addEventListener('submit', e => {
-  if (e.target.id !== 'vform') return; e.preventDefault();
-  const url = $('#vurl').value; if (!parseVideo(url)) return toast('Use a Vimeo, YouTube or direct .mp4 link');
-  Store.put('profile', 'v:' + P.ex.id, { url: url.trim() }); $('#video').innerHTML = videoSlot(P.ex);
-});
 
 /* ---------- routing and events ---------- */
 const VIEWS = { today: viewToday, tree: viewTree, lifts: viewLifts, guides: viewGuides, progress: viewProgress, setup: viewSetup };
