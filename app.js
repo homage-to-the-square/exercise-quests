@@ -10,11 +10,18 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const nice = (s, o = { weekday: 'long', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString(undefined, o);
 
 /* ---------- settings ---------- */
-const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'metric', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [] };
+const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'metric', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, scale: null };
 // Each setting is its own entry, so two devices changing different settings never undo each other.
 let kept = null;   // read once per data change
 const settings = () => kept ||= Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
 function setting(o) {
+  // Weight targets follow body weight, target set and units. Remember which applied when, so earned milestones stand.
+  const z = { ...settings(), ...o };
+  if (('bw' in o || 'scale' in o || 'units' in o) && z.bw && z.scale) {
+    const log = Store.get('profile', 'set:sizes')?.log || [], last = log[log.length - 1], again = last?.on === today() && !('units' in o);   // a second change today corrects the first
+    const from = !last ? '' : again ? last.from : hasWork(H.days[today()]) ? shift(today(), 1) : today();
+    Store.put('profile', 'set:sizes', { log: [...(again ? log.slice(0, -1) : log), { from, on: today(), bw: z.bw, scale: z.scale, units: z.units }] });
+  }
   for (const k in o) {
     if (k !== 'rest') { Store.put('profile', 'set:' + k, { v: o[k] }); continue; }
     const log = Store.get('profile', 'set:rest')?.log || [{ from: '', v: DEFAULTS.rest }];      // remember when rest days changed, so old streaks stand
@@ -55,11 +62,25 @@ function index() {
 /* ---------- daily plan ---------- */
 function rng(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822507) + 0x6D2B79F5 | 0; return ((h ^ h >>> 13) >>> 0) / 4294967296; }; }
 // Target = what you did last time, nudged by how it felt. Goal moves climb after every solid session, up to the step's target.
+// Long runs and rides: once a week the longest one grows a little, and the others stay easy. After two weeks without a long one
+// it repeats instead, and after a month off it restarts shorter. Null while sessions are short.
+function longGoal(ex, day, grow) {
+  const all = Object.keys(H.days).filter(d => d < day).sort().map(d => ({ d, q: H.days[d].q[ex.id] })).filter(x => x.q && !x.q.light), end = all[all.length - 1]?.d;
+  if (!end) return null;
+  const off = end < shift(day, -30), from = shift(off ? end : day, -30), logs = all.filter(x => x.d >= from), rated = logs.filter(x => x.q.feel), best = Math.max(...(rated.length ? rated : logs).map(x => x.q.target));
+  if (best < 20) return null;
+  if (off) return best * .6;
+  const longs = logs.filter(x => x.q.target >= best * .85 || x.q.feel === 'hard' && x.q.target > best * .6 + .5), last = longs.map(x => x.d).sort().pop();
+  if (last > shift(day, -7)) return best * .6;
+  const feel = H.days[last].q[ex.id].feel;
+  return feel === 'hard' ? best * .9 : last < shift(day, -14) || !(grow || feel === 'easy') ? best : best * ex.grow;
+}
 function target(ex, day, light) {
   const s = settings(), last = Object.keys(H.days).filter(d => d < day && H.days[d].q[ex.id]?.feel && !H.days[d].q[ex.id].light).sort().pop(), q = last && H.days[last].q[ex.id];
-  const cap = wantedBy(ex.id) && TREE[ex.id][0];
+  const next = wanted(ex.id), cap = next && TREE[next[1]][0];
   let t = q ? q.target + ({ easy: ex.step * (cap ? 2 : 1), hard: QUESTS[ex.id]?.flat ? 0 : -ex.step }[q.feel] ?? (cap ? ex.step : 0)) : ex.base[s.level - 1];
-  if (q?.w) t = q.target;                     // with a weight logged, the weight moves instead of the reps
+  if (cap && ex.load) t = cap; else if (q?.w) t = q.target;                     // with a weight logged, the weight moves instead of the reps
+  if (ex.grow) t = longGoal(ex, day, cap) || t;
   t = Math.min(cap || ex.base[2] * 3, t) * (light ? .7 : 1);
   return Math.max(1, ex.unit === 'sec' && ex.step >= 5 ? Math.max(5, Math.round(t / 5) * 5) : Math.round(t));
 }
@@ -82,19 +103,23 @@ function makePlan(day, keep = [], salt = '') {
   const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place)) { ids.push(id); return true; } };
   if (!isRest(day)) {
     const n = Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5), turn = n >> 1;
-    // A gym day gives just over half its quests to weights, one movement type after another.
-    const pats = ['legs', 'pull', 'push', 'arms'], lifts = place === 'gym' ? Math.ceil(count / 2) : 0, had = ids.filter(i => EX[i].load).length;
-    for (let i = had; i < lifts; i++) ranked(pats[lifts < 3 ? (n + i) % 3 : i % 4], day, salt).some(e => add(e.id));
+    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && QUESTS[g].day === n % 2);
+    todays = todays.map((_, i) => todays[(i + turn) % todays.length]);
+    const moves = todays.map(g => questMoves(g, turn, place, todays.length)), served = new Set();
+    // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
+    if (place === 'gym') {
+      const lifts = Math.ceil(count / 2), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
+      todays.forEach((g, i) => { if (treeOf(g) === 'strength') { served.add(moves[i]); if (!full()) moves[i].some(add); } });
+      for (const p of [...order.filter(p => !ids.some(i => EX[i].pat === p)), ...order]) if (!full()) ranked(p, day, salt).some(e => add(e.id));
+    }
     // A home day saves one quest for something you own besides the mat, and those things take turns.
     if (place === 'home') {
       const pool = ['strength', 'flex'].flatMap(c => ranked(c, day, salt)), own = s.home.filter(g => g !== 'mat' && pool.some(e => gearOf(e).includes(g)));
       if (own.length && !ids.some(i => own.some(g => gearOf(EX[i]).includes(g)))) add(pool.find(e => gearOf(e).includes(own[n % own.length])).id);
     }
-    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && QUESTS[g].day === n % 2);
-    todays = todays.map((_, i) => todays[(i + turn) % todays.length]);
-    const moves = todays.map(g => questMoves(g, turn, place, todays.length));
-    for (const m of moves) m.some(add);
-    for (const m of moves) if (count - ids.length > (count > 3 ? 1 : 0)) m.some(add);
+    const rest = moves.filter(m => !served.has(m));
+    for (const m of rest) m.some(add);
+    for (const m of rest) if (count - ids.length > (count > 3 ? 1 : 0)) m.some(add);
   }
   const have = ids.map(i => EX[i].cat), cats = (isRest(day) ? 'flex flex' : FOCUS[s.focus][1]).split(' ');
   const wanted = cats.filter(c => { const i = have.indexOf(c); if (i < 0) return true; have.splice(i, 1); });
@@ -114,24 +139,29 @@ const seconds = (ex, n) => rounds(ex) * n * ({ reps: ex.sp > 3 ? ex.sp : 3, sec:
 // Whole-session estimate: work, rests between sets, and getting into position.
 const session = (ex, n) => seconds(ex, n) + (ex.sets - 1) * (ex.rest || 25) + (ex.side ? ex.sets * 8 : 0) + 20;
 
-// Weight for a loaded move: last time's, nudged by how it felt. Null until you log one.
+// Weight for a loaded move: last time's, nudged by how it felt, or up after two solid sessions at it with every rep the milestone asks for. Null until you log one.
 function weightGoal(ex, day) {
-  const last = Object.keys(H.days).filter(d => { const q = H.days[d].q[ex.id]; return d < day && q?.w && !q.light; }).sort().pop(), q = last && H.days[last].q[ex.id];
+  const logs = Object.keys(H.days).filter(d => { const q = H.days[d].q[ex.id]; return d < day && q?.w && q.feel && !q.light; }).sort().slice(-2).map(d => H.days[d].q[ex.id]), q = logs.pop();
   if (!q) return null;
-  const inc = imperial() ? ex.inc * 2 / 2.2046226 : ex.inc;
-  return Math.max(inc, q.w + ({ easy: inc, hard: -inc }[q.feel] || 0));
+  const inc = imperial() ? ex.inc * 2 / 2.2046226 : ex.inc, next = wanted(ex.id), full = x => !next || x?.target >= TREE[next[1]][0];
+  return Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
 }
 function complete(day, id, feel, n, w) {
   const before = H.level, had = H.mastered, was = !!H.days[day]?.q[id];
   const p = plan(day), ex = EX[id];
   if (!H.days[day]?.plan) Store.put(day, 'plan', p, true);
   Store.put(day, 'q:' + id, { done: true, feel: feel || null, target: n, sets: ex.sets, secs: Math.round(seconds(ex, n)), light: p.light || undefined, w: w || undefined });
-  if (TREE[id] && !had.has(id) && mastered(id)) { party(); return toast(QUESTS[id] ? QUESTS[id].done || `${QUESTS[id].name} questline complete!` : `${EX[id].name} mastered! +50 XP`); }
+  if (cheer(had, ex)) return;
   if (was) return toast('Updated');
   const all = p.ids.every(i => H.days[day].q[i]);
   if (H.level > before) { party(); toast(`Level ${H.level}!` + (KITS.some(k => k[1] === H.level) ? ' New shirt unlocked in Setup.' : '')); }
   else if (all && p.ids.includes(id)) { party(); toast('All quests done. +50 XP'); }
   else toast('+20 XP');
+}
+// Celebrate a milestone this exercise has just reached.
+function cheer(had, ex) {
+  const got = [...H.mastered].filter(i => !had.has(i) && exOf(i) === ex).pop(); if (!got) return false;
+  party(); toast(QUESTS[got] ? QUESTS[got].done || `${QUESTS[got].name} questline complete!` : `${nodeName(got)} mastered! +50 XP`); return true;
 }
 function undo(day, id) { Store.put(day, 'q:' + id, { done: false }); toast('Marked as not done'); }
 
@@ -379,7 +409,10 @@ app.addEventListener('input', e => {
   if (e.target.dataset.k) L.touched = true, L.sets[e.target.dataset.i][e.target.dataset.k] = e.target.value; if (e.target.id === 'search') { query = e.target.value; $('#list').innerHTML = guideList(); } });
 app.addEventListener('change', e => {
   const t = e.target;
-  if (t.name === 'place') {
+  if (t.name === 'tab') { tab = t.value; sel = 'start'; view = null; render(); }
+  else if (t.name === 'scale') setting({ scale: t.value });
+  else if (t.id === 'bw') { if (!t.checkValidity()) return toast('Please enter a valid body weight'); setting({ bw: t.value === '' ? null : imperial() ? +t.value / 2.2046226 : +t.value }); refresh(); }
+  else if (t.name === 'place') {
     const day = cur;
     Store.put(day, 'place', { v: t.value }); if (day === today()) setting({ place: t.value });
     replan(day);

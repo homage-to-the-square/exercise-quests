@@ -11,20 +11,28 @@ const WEEKS = {
   squat: [2, 4, 0, 0], lunge: [2, 4, 0, 1], boxpistol: [4, 12, 1, 5], pistol: [10, 28, 4, 16], bridge: [2, 4, 0, 0], cobra: [3, 5, 0, 3], fullbridge: [12, 48, 4, 26],
 };
 // The middle of the range for your starting level.
-const typical = id => { const [a, b, c, d] = WEEKS[id], f = (settings().level - 1) / 2; return (a + b) / 2 * (1 - f) + (c + d) / 2 * f; };
+const typical = id => { const [n, m] = TREE[id][4]?.weeks || [], [a, b, c, d] = WEEKS[id] || [n, n, m, m], f = (settings().level - 1) / 2; return (a + b) / 2 * (1 - f) + (c + d) / 2 * f; };
 // Share of a move already done, from your best solid session. A big skill counts only when it is mastered.
 function share(id) {
   if (mastered(id)) return 1; if (QUESTS[id]) return 0; if (passes(id)) return .9;
-  const from = EX[id].base[settings().level - 1], to = TREE[id][0], since = Store.get('profile', 'node:' + id)?.since || '';
-  const best = Math.max(from, ...Object.keys(H.days).filter(d => d >= since).map(d => H.days[d].q[id]).filter(q => q?.feel && q.feel !== 'hard').map(q => q.target));
+  const ex = exOf(id), kg = loadGoal(id), since = Store.get('profile', 'node:' + id)?.since || '', days = Object.keys(H.days).filter(d => d >= since);
+  if (TREE[id][4]?.w) {              // weights: from the last milestone, or half the target, up to the target, compared as one-rep maxes
+    if (!kg) return 0;
+    const to = e1rm({ w: kg, r: TREE[id][0] }), before = path(id).filter(i => i !== id && exOf(i) === ex).pop(), from = before ? Math.min(to * .95, e1rm({ w: loadGoal(before), r: TREE[before][0] })) : to / 2;
+    const best = Math.max(from, ...days.flatMap(d => { const q = H.days[d].q[ex.id]; return [...(q?.w && q.feel && q.feel !== 'hard' ? [{ w: q.w, r: q.target }] : []), ...liftSets(ex, d)]; }).map(e1rm));
+    return Math.min(.9, (best - from) / (to - from));
+  }
+  const from = ex.base[settings().level - 1], to = TREE[id][0];
+  const best = Math.max(from, ...days.map(d => H.days[d].q[ex.id]).filter(q => q?.feel && q.feel !== 'hard').map(q => q.target));
   return to > from ? Math.min(.9, (best - from) / (to - from)) : 0;
 }
 // Typical weeks left. Branches train side by side as far as a questline's daily room allows, so it is the longer of the slowest
 // chain of moves and all the work divided by that room. It stretches when more questlines share a day than there are places.
 function eta(id) {
-  const s = settings(), count = perDay(), slots = count - (s.place === 'gym' ? Math.ceil(count / 2) : s.home.some(g => g !== 'mat') ? 1 : 0);
+  // At the gym, strength questlines share the weight places and the rest share what is left.
+  const s = settings(), count = perDay(), gym = s.place === 'gym', kind = g => gym && treeOf(g) === 'strength', weights = Math.ceil(count / 2), slots = gym ? (kind(id) ? weights : count - weights) : count - (s.home.some(g => g !== 'mat') ? 1 : 0);
   const home = Object.keys(QUESTS).filter(g => path(g).includes(id)), on = home.filter(goalOn);
-  const same = Math.min(...(on.length ? on : home).map(g => s.goals.filter(x => x !== g && QUESTS[x]?.day === QUESTS[g].day).length + 1));
+  const same = Math.min(...(on.length ? on : home).map(g => s.goals.filter(x => x !== g && QUESTS[x]?.day === QUESTS[g].day && kind(x) === kind(g)).length + 1));
   const need = i => typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
   const work = path(id).filter(i => !mastered(i)).reduce((a, i) => a + need(i), 0);
   const weeks = Math.max(chain(id), work / Math.min(2, Math.max(1, slots / same))) * Math.max(1, same / slots) * Math.max(1, 6 / (7 - s.rest.length));
@@ -36,10 +44,10 @@ function timeSpan(w) {
 }
 function etaText(id, date) {
   if (mastered(id)) return '';
-  const left = path(id).filter(i => !mastered(i)), w = eta(id), at = placeOf(today()), here = i => lacks(EX[i], at);
-  if (left.some(i => !safe(EX[i]))) return 'No ETA, because it needs moves you go easy on. You can change that in Setup.';
-  const gone = [...new Set(left.flatMap(here))], home = settings().home, list = gs => gs.map(g => (g === 'blocks' ? '' : 'a ') + GEAR[g].toLowerCase()).join(' and ');
+  const left = path(id).filter(i => !mastered(i)), w = eta(id), at = placeOf(today()), here = i => lacks(exOf(i), at);
+  if (left.some(i => !safe(exOf(i)))) return 'No ETA, because it needs moves you go easy on. You can change that in Setup.';
+  const gone = [...new Set(left.flatMap(here))], home = settings().home, list = gs => gs.map(g => (['blocks', 'dumbbells'].includes(g) ? '' : 'a ') + GEAR[g].toLowerCase()).join(' and ');
   const never = gone.filter(g => !home.includes(g) && !gearAt('gym').includes(g)), own = gone.filter(g => home.includes(g)), away = gone.filter(g => !never.includes(g) && !own.includes(g));
-  const when = [never.length && `once you have ${list(never)}`, own.length && 'with days at home', away.length && `with gym days or ${list(away)} at home`].filter(Boolean).join(' and ');
+  const when = [never.length && `once you have ${list(never)}`, own.length && 'with days at home', away.length && (away.includes('gym') ? 'with gym days' : `with gym days or ${list(away)} at home`)].filter(Boolean).join(' and ');
   return `${QUESTS[id]?.eta || 'ETA'}: ${timeSpan(w)}${date && w >= 9 ? ` (${nice(shift(today(), Math.round(w * 7)), { month: 'long', year: 'numeric' })})` : ''}${when && ', ' + when}`;
 }

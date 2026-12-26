@@ -1,6 +1,7 @@
 // Equipment, and the moves that use weights, machines or bands.
 //   gear: everything a move needs (see GEAR)        load: ask for a weight and remember it
 //   pat: movement type, so a gym day covers the whole body        lvl: lowest starting level it is offered to
+//   bar: a barbell, so never lighter than the empty bar      grow: longest session grows at most this much, once a week
 //   inc: kg added after a set that felt too easy
 //   hold / cable: equipment drawn on the coach (see figure.js)
 const GEAR = { mat: 'Yoga mat', blocks: 'Yoga blocks', chair: 'Sturdy chair or box', dumbbells: 'Dumbbells', bands: 'Resistance band', bar: 'Pull-up bar', pole: 'Fixed, sturdy pole', gym: 'Gym machines and barbells' };
@@ -12,6 +13,8 @@ const NEEDS = { mat: 'bridge superman plank deadbug birddog hamstring lowlunge c
 for (const g in NEEDS) for (const id of NEEDS[g].split(' ')) { const e = EXERCISES.find(e => e.id === id); e.gear = [...gearOf(e), g]; }
 
 const HINGE = { h: [100, 91], a: 72, H: 62, f: [[118, 154], [123, 154]], t: 90 };
+const RUN = [{ h: [120, 85], a: 12, f: [[146, 142], [84, 122]], d: [[104, 66], [152, 58]], t: [70, 140] }, { h: [120, 85], a: 12, f: [[84, 122], [146, 142]], d: [[152, 58], [104, 66]], t: [140, 70] }];
+const HOP = [{ ...FRONT, h: [120, 88], a: 0, f: [[114, 154], [126, 154]], d: [[92, 76], [148, 76]] }, { ...FRONT, h: [120, 78], a: 0, f: [[114, 145], [126, 145]], d: [[92, 66], [148, 66]] }];
 const LOAD = { cat: 'strength', unit: 'reps', sets: 3, rest: 90, base: [10, 10, 8], step: 1, load: 1, inc: 2.5 };
 EXERCISES.push(
   { ...LOAD, id: 'gobletsquat', name: 'Goblet squat', pat: 'legs', gear: 'dumbbells', hold: 'one', avoid: ['knees'], works: 'Thighs, glutes and core',
@@ -20,16 +23,16 @@ EXERCISES.push(
   { ...LOAD, id: 'rdl', name: 'Romanian deadlift', pat: 'legs', gear: 'dumbbells', hold: 'each', avoid: ['back'], works: 'Hamstrings and glutes', sp: 3.2,
     how: ['Stand tall with a dumbbell in each hand.', 'Soften your knees and push your hips straight back.', 'Slide the weights down your thighs, back flat.', 'Stop at a hamstring stretch, then stand tall.'],
     watch: 'It is a hip hinge, not a squat. Do not round your back.', easier: 'Lower only to your knees.', harder: 'Take three seconds to lower.', pose: [{ ...STAND, d: [[126, 85], [128, 85]] }, { ...HINGE, d: [[140, 123], [142, 123]] }] },
-  { ...LOAD, id: 'backsquat', inc: 5, name: 'Back squat', pat: 'legs', gear: 'gym', lvl: 2, hold: 'back', rest: 150, base: [8, 8, 6], avoid: ['knees', 'back'], works: 'Thighs, glutes and trunk',
+  { ...LOAD, id: 'backsquat', inc: 5, bar: 1, name: 'Back squat', pat: 'legs', gear: 'gym', lvl: 2, hold: 'back', rest: 150, base: [8, 8, 6], avoid: ['knees', 'back'], works: 'Thighs, glutes and trunk',
     how: ['Set the safety bars just below your lowest position.', 'Rest the bar on your upper back, not your neck.', 'Brace, then sit down between your hips.', 'Drive up with your chest and hips together.'],
     watch: 'Always use the safety bars or a spotter.', easier: 'Use an empty bar or goblet squats.', harder: 'Pause for two seconds at the bottom.', pose: [{ ...STAND, d: [[130, 44], [131, 45]] }, { h: [97, 126], a: 30, H: 12, f: [[118, 154], [123, 154]], d: [[131, 92], [132, 93]], t: 90 }] },
   { ...LOAD, id: 'legpress', inc: 5, name: 'Leg press', pat: 'legs', gear: 'gym', hold: 'sled', avoid: ['knees'], works: 'Thighs and glutes', prop: ['box', 66, 138, 42],
     how: ['Sit with your back and hips flat on the pads.', 'Put your feet shoulder width on the plate.', 'Lower until your knees are well bent.', 'Press away without locking your knees hard.'],
     watch: 'Stop before your hips curl off the seat.', easier: 'Use a shorter range.', harder: 'Take three seconds to lower.', pose: [{ h: [92, 130], a: -38, f: [[146, 93], [148, 94]], d: [[88, 128], [90, 130]], t: -10 }, { h: [92, 130], a: -38, f: [[122, 105], [124, 106]], d: [[88, 128], [90, 130]], t: -10 }] },
-  { ...LOAD, id: 'hipthrust', inc: 5, name: 'Hip thrust', pat: 'legs', gear: 'gym', hold: 'hip', avoid: [], works: 'Glutes', prop: ['box', 34, 124, 40],
+  { ...LOAD, id: 'hipthrust', inc: 5, bar: 1, name: 'Hip thrust', pat: 'legs', gear: 'gym', hold: 'hip', avoid: [], works: 'Glutes', prop: ['box', 34, 124, 40],
     how: ['Rest your shoulder blades on a bench.', 'Place a padded barbell across your hips.', 'Drive through your heels until your hips are level.', 'Squeeze for a second, then lower.'],
     watch: 'Tuck your chin and keep your ribs down.', easier: 'Use one dumbbell or no weight.', harder: 'Hold the top for three seconds.', pose: [{ h: [112, 144], a: -62, H: -40, f: [[156, 154], [158, 154]], d: [[104, 134], [106, 134]], t: 90 }, { h: [118, 119], a: -90, H: -65, f: [[156, 154], [158, 154]], d: [[108, 108], [110, 108]], t: 90 }] },
-  { ...LOAD, id: 'bench', name: 'Bench press', pat: 'push', gear: 'gym', hold: 'plate', rest: 120, avoid: ['shoulders'], works: 'Chest, shoulders and triceps', prop: ['box', 52, 124, 84],
+  { ...LOAD, id: 'bench', bar: 1, name: 'Bench press', pat: 'push', gear: 'gym', hold: 'plate', rest: 120, avoid: ['shoulders'], works: 'Chest, shoulders and triceps', prop: ['box', 52, 124, 84],
     how: ['Lie with your eyes under the bar, feet flat.', 'Pull your shoulder blades back and down.', 'Lower the bar to mid-chest, elbows slightly tucked.', 'Press up until your arms are straight.'],
     watch: 'Use safety bars or a spotter, and wrap your thumbs around the bar.', easier: 'Use the chest press machine or dumbbells.', harder: 'Pause for a second on your chest.', pose: [{ h: [126, 117], a: -90, f: [[152, 154], [154, 154]], d: [[80, 69], [81, 69]], t: 90 }, { h: [126, 117], a: -90, f: [[152, 154], [154, 154]], d: [[88, 100], [89, 100]], t: 90 }] },
   { ...LOAD, id: 'dbpress', name: 'Dumbbell shoulder press', pat: 'push', gear: 'dumbbells', hold: 'each', avoid: ['shoulders'], works: 'Shoulders and triceps',
@@ -60,7 +63,7 @@ EXERCISES.push(
   { id: 'rower', name: 'Rowing machine', cat: 'cardio', unit: 'min', sets: 1, base: [5, 8, 12], step: 1, gear: 'gym', hold: 'handle', cable: [206, 116], avoid: ['back'], works: 'Heart, legs and back', prop: ['box', 56, 150, 110], sp: 2.4,
     how: ['Strap in and slide forward with straight arms.', 'Push with your legs first.', 'Lean back slightly, then pull to your ribs.', 'Return in reverse: arms, body, legs.'],
     watch: 'Legs do most of the work. Do not yank with your back.', easier: 'Lower the damper and slow down.', harder: 'Row harder for ten strokes each minute.', pose: [{ h: [112, 140], a: 20, f: [[152, 142], [154, 142]], d: [[166, 112], [168, 112]], t: 20 }, { h: [87, 140], a: -14, f: [[152, 142], [154, 142]], d: [[98, 116], [100, 116]], t: 20 }] },
-  { id: 'bike', name: 'Exercise bike', cat: 'cardio', unit: 'min', sets: 1, base: [8, 12, 18], step: 2, gear: 'gym', avoid: [], works: 'Heart and legs, low impact', prop: ['box', 92, 98, 14], sp: 1.1,
+  { id: 'bike', grow: 1.2, name: 'Exercise bike', cat: 'cardio', unit: 'min', sets: 1, base: [8, 12, 18], step: 2, gear: 'gym', avoid: [], works: 'Heart and legs, low impact', prop: ['box', 92, 98, 14], sp: 1.1,
     how: ['Set the seat level with your hip bone.', 'Your knee stays slightly bent at the bottom.', 'Spin easily for a minute.', 'Add resistance until talking takes effort.'],
     watch: 'Rocking hips mean the seat is too high.', easier: 'Use less resistance.', harder: 'Go hard for 20 seconds each minute.', pose: [{ h: [100, 90], a: 28, H: 10, f: [[126, 148], [134, 116]], d: [[160, 72], [162, 73]], t: 90 }, { h: [100, 90], a: 28, H: 10, f: [[134, 116], [126, 148]], d: [[160, 72], [162, 73]], t: 90 }] },
 
@@ -83,4 +86,24 @@ EXERCISES.push(
   { id: 'inclinepush', name: 'Incline push-up', cat: 'strength', unit: 'reps', sets: 3, rest: 45, base: [8, 12, 16], step: 1, gear: 'chair', avoid: ['wrists', 'shoulders'], works: 'Chest, shoulders and triceps', prop: ['box', 140, 122, 40],
     how: ['Put the chair or box against a wall so it cannot slide.', 'Place your hands on the edge, body in one line.', 'Lower your chest toward the edge.', 'Push back to straight arms.'],
     watch: 'Do not let your hips sag.', easier: 'Use a kitchen counter.', harder: 'Move to push-ups on the floor.', pose: [{ h: [107, 108], a: 56, f: [[52, 154], [54, 154]], d: [[150, 121], [152, 121]], t: 60 }, { h: [106, 119], a: 68, f: [[52, 154], [54, 154]], d: [[150, 121], [152, 121]], t: 60 }] },
+
+  { ...LOAD, id: 'deadlift', inc: 5, name: 'Deadlift', pat: 'legs', gear: 'gym', lvl: 2, bar: 1, hold: 'plate', rest: 150, base: [8, 8, 6], avoid: ['back'], works: 'Glutes, hamstrings, back and grip',
+    how: ['Stand with the bar over the middle of your feet.', 'Push your hips back, grip the bar, then bend your knees until your shins touch it.', 'Brace with a flat back and pull until the bar feels tight.', 'Push the floor away and stand tall, then lower the bar close to your legs.'],
+    watch: 'Keep the bar against your legs. End the set if you cannot keep your back flat.', easier: 'Raise the bar on blocks, or use a trap bar.', harder: 'Lower the weight a little and pause for a second just below your knees.', pose: [{ h: [96, 116], a: 58, H: 48, f: [[118, 154], [123, 154]], d: [[133, 137], [135, 137]], t: 90 }, { ...STAND, d: [[127, 86], [129, 86]] }] },
+  { ...LOAD, id: 'floorpress', name: 'Dumbbell floor press', pat: 'push', gear: 'dumbbells', hold: 'each', avoid: ['shoulders'], works: 'Chest, triceps and front shoulders',
+    how: ['Sit with a dumbbell on each thigh, then lie back slowly with bent knees.', 'Press the dumbbells up over your chest until your arms are straight.', 'Lower until your upper arms gently touch the floor, elbows about 45 degrees from your sides.', 'Press back up. After the last rep, lower the weights to your sides.'],
+    watch: 'Do not drop your elbows onto the floor.', easier: 'Press one light dumbbell with both hands.', harder: 'Pause for a second with your arms on the floor.', pose: [{ h: [122, 146], a: -88, f: [[158, 154], [160, 154]], d: [[78, 98], [80, 98]], t: 90 }, { h: [122, 146], a: -88, f: [[158, 154], [160, 154]], d: [[88, 126], [90, 126]], t: 90 }] },
+
+  { id: 'walkrun', name: 'Walk/run intervals', cat: 'cardio', skill: 1, unit: 'sec', sets: 5, rest: 100, base: [60, 90, 120], step: 15, avoid: ['knees', 'impact'], works: 'Heart, legs and getting shins and calves used to running', sp: .7,
+    how: ['Walk briskly for five minutes to warm up.', 'Run for the time shown, slowly enough to talk.', 'Walk for 90 seconds to two minutes, then repeat.', 'Walk for five minutes to finish.'],
+    watch: 'Most people start too fast. Slow down before you cut the run short, and stop for sharp or worsening pain.', easier: 'Make each run 30 seconds, or walk fast instead.', harder: 'Shorten the walk breaks to one minute.', pose: RUN },
+  { id: 'run', name: 'Easy run', cat: 'cardio', skill: 1, unit: 'min', sets: 1, base: [8, 12, 20], step: 2, grow: 1.1, avoid: ['knees', 'impact'], works: 'Heart, lungs and leg endurance', sp: .7,
+    how: ['Walk briskly for five minutes first.', 'Settle into a pace where you can speak in sentences.', 'Take short, quick, quiet steps.', 'Walk for five minutes to cool down.'],
+    watch: 'Take a rest day between runs, and lengthen only one run a week.', easier: 'Add a one-minute walk break every five minutes.', harder: 'Run the last five minutes slightly faster.', pose: RUN },
+  { id: 'rope', name: 'Jump rope rounds', cat: 'cardio', skill: 1, unit: 'sec', sets: 5, rest: 45, base: [20, 30, 45], step: 5, hold: 'rope', avoid: ['knees', 'impact'], works: 'Heart, calves and coordination', sp: .5,
+    how: ['Stand tall with your elbows close to your ribs.', 'Turn the rope with your wrists, not your arms.', 'Hop just high enough to clear it.', 'Land softly on the balls of your feet with your knees slightly bent.'],
+    watch: 'Sore shins or Achilles tendons mean you need more rest days.', easier: 'Make the same small hops without a rope, or step side to side.', harder: 'Alternate feet as if jogging.', pose: HOP },
+  { id: 'ropelong', name: 'Steady jump rope', cat: 'cardio', skill: 1, unit: 'min', sets: 1, base: [2, 3, 5], step: 1, hold: 'rope', avoid: ['knees', 'impact'], works: 'Heart, calves and rhythm', sp: .5,
+    how: ['Do two easy 30-second rounds to warm up.', 'Start slower than feels necessary.', 'Keep your hops low and your shoulders loose.', 'If you trip, restart straight away and keep the clock running.'],
+    watch: 'Stop if your landings get loud, your calves cramp or your shins hurt.', easier: 'Hop without a rope, or rest for 15 seconds each minute.', harder: 'Switch between two-foot hops and alternating feet.', pose: HOP },
 );
