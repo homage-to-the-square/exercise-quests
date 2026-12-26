@@ -36,6 +36,7 @@ const shows = { reach: () => goalOn('split') || goalOn('sidesplit'), waist: () =
 
 /* ---------- history, XP, streak ---------- */
 const hasWork = r => !!r && Object.keys(r.q).length + Object.keys(r.l).length > 0;
+const XP = { quest: 20, day: 30, step: 50, lift: 10 };
 let H;   // rebuilt whenever data changes
 function index() {
   kept = null;
@@ -47,11 +48,11 @@ function index() {
   }
   let xp = 0, quests = 0, perfect = 0;
   for (const r of Object.values(days)) {
-    const done = Object.keys(r.q); quests += done.length; xp += done.length * 20;
-    xp += Object.keys(r.l).length * 10;
-    if (r.plan?.ids.length && r.plan.ids.every(i => r.q[i])) { perfect++; xp += 30; }
+    const done = Object.keys(r.q); quests += done.length; xp += done.length * XP.quest;
+    xp += Object.keys(r.l).length * XP.lift;
+    if (r.plan?.ids.length && r.plan.ids.every(i => r.q[i])) { perfect++; xp += XP.day; }
   }
-  H = { days }; indexTree(); xp += H.earned.length * 50;
+  H = { days }; indexTree(); xp += H.earned.length * XP.step;
   let level = 1; while (xp >= 50 * (level + 1) * level) level++;
   const active = d => hasWork(days[d]), first = Object.keys(days).filter(active).sort()[0];
   let streak = 0; const t = today();
@@ -184,7 +185,7 @@ const withW = (ex, kg) => ex.load && kg ? ` at ${showW(kg)} ${uW()}` : '';
 function viewToday() {
   const p = plan(cur), done = H.days[cur]?.q || {}, left = p.ids.filter(i => !done[i]), nx = EX[left[0]], isT = cur === today(), rest = isRest(cur), c = H.days[cur]?.checkin || {}, s = settings(), measures = ['weight', 'reach', 'waist'].filter(k => shows[k]());
   const show = nx || EX[p.ids[p.ids.length - 1]], n = p.ids.length - left.length, extra = Object.keys(done).filter(i => !p.ids.includes(i));
-  const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
+  const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}<br>${d ? `${XP.quest} XP earned` : `+${XP.quest} XP`}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
   return `<section class="hero"><div class="band">
     <div class="stage" data-anim="${show.id}"></div>
     <div class="daybar"><button data-day="-1" aria-label="Previous day">‹</button><span>${isT ? 'Today, ' : ''}${nice(cur, { weekday: 'short', month: 'short', day: 'numeric' })}</span><button data-day="1" aria-label="Next day" ${isT ? 'disabled' : ''}>›</button></div>
@@ -227,7 +228,8 @@ function viewProgress() {
   const cats = new Set(Object.values(H.days).flatMap(r => Object.keys(r.q).map(i => EX[i].cat)));
   const badges = [['First step', 'Finish 1 quest', H.quests >= 1], ['Three in a row', 'Reach a 3-day streak', maxStreak() >= 3], ['Full week', 'Reach a 7-day streak', maxStreak() >= 7], ['Clean sweep', 'Finish every quest in a day', H.perfect >= 1], ['All-rounder', 'Try all four types', cats.size === 4], ['Bendy', 'Finish 25 flexibility quests', flex >= 25], ['Half century', 'Finish 50 quests', H.quests >= 50], ['Unstoppable', 'Reach a 30-day streak', maxStreak() >= 30], ...Object.keys(QUESTS).filter(g => goalOn(g) || mastered(g)).map(g => [QUESTS[g].done ? 'Core questline' : QUESTS[g].name, 'Finish the questline', mastered(g)])];
   const line = (k, title, u, tip) => { LINES[k] = { s: () => series(k), u: () => u }; const s = series(k); return `<div><h2>${title}</h2>${s.length ? `<p class="read" id="read-${k}"></p><svg class="chart" data-line="${k}" role="img" aria-label="${title} over time"></svg><small>Dots are your entries. The line is the average of the 7 days up to each one, so single-day noise fades.</small>` : `<p class="soft" style="margin-top:10px">${tip}</p>`}</div>`; };
-  return `<section class="hero"><div class="band" style="display:block"><h1>${H.quests ? `${H.quests} quest${H.quests === 1 ? '' : 's'} finished` : 'Your progress starts here'}</h1><div class="score"><span><b>${H.xp}</b><small>total XP</small></span><span><b>${H.streak}</b><small>current streak</small></span><span><b>${maxStreak()}</b><small>best streak</small></span><span><b>${H.perfect}</b><small>full days</small></span></div></div></section>
+  return `<section class="hero"><div class="band" style="display:block"><h1>${H.quests ? `${H.quests} quest${H.quests === 1 ? '' : 's'} finished` : 'Your progress starts here'}</h1><div class="score"><span><b>${H.xp}</b><small>total XP</small></span><span><b>${H.streak}</b><small>current streak</small></span><span><b>${maxStreak()}</b><small>best streak</small></span><span><b>${H.perfect}</b><small>full days</small></span></div>
+    <details style="margin-top:14px"><summary>How you earn XP</summary><ul style="margin:8px 0;padding-inline-start:20px;max-width:60ch"><li><b>+${XP.quest} XP</b> for each quest, whatever its size.</li><li><b>+${XP.day} XP</b> extra when you finish every quest on a day's list.</li><li><b>+${XP.step} XP</b> for each skill tree step you master by training. Steps you mark as already done give none.</li><li><b>+${XP.lift} XP</b> for each exercise you save on the Lifts page.</li></ul><p>Your streak gives no extra XP. You are level ${H.level}, with ${H.next - H.xp} XP to the next one. Levels unlock new shirts in Setup.</p></details></div></section>
   ${comparison()}
   <section class="band two"><div><h2>Active minutes, last 14 days</h2><p class="read" id="read-bars">${Math.round(m.reduce((a, b) => a + b))} minutes in total. Estimated from quest targets, not counting lifts.</p><div class="bars">${ds.map((d, i) => `<button data-bar="${nice(d)}: ${Math.round(m[i])} min" aria-label="${nice(d)}: ${Math.round(m[i])} minutes"><i style="height:${m[i] / top * 100}%"></i></button>`).join('')}</div><div class="ends"><span>${nice(ds[0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
   ${shows.reach() ? line('reach', `Toe reach, ${uL()}`, uL(), 'Log your toe reach in the daily check-in to see your flexibility change.') : ''}${shows.waist() ? line('waist', `Waist, ${uL()}`, uL(), 'Log your waist once a week in the check-in to see the trend for the visible abs questline.') : ''}${shows.weight() ? line('weight', `Weight, ${uW()}`, uW(), 'Log your weight in the check-in if you want to track it. It is optional.') : ''}</section>
