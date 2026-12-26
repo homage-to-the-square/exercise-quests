@@ -36,7 +36,9 @@ const shows = { reach: () => goalOn('split') || goalOn('sidesplit'), waist: () =
 
 /* ---------- history, XP, streak ---------- */
 const hasWork = r => !!r && Object.keys(r.q).length + Object.keys(r.l).length > 0;
-const XP = { quest: 20, day: 30, step: 50, lift: 10 };
+const XP = { quest: 20, day: 30, step: 50, lift: 10, streak: 5, streakMax: 25 };
+// Extra XP on the nth training day of a streak: nothing on the first, then growing up to the cap.
+const streakXP = n => Math.min(XP.streakMax, XP.streak * Math.max(0, n - 1));
 let H;   // rebuilt whenever data changes
 function index() {
   kept = null;
@@ -53,11 +55,11 @@ function index() {
     if (r.plan?.ids.length && r.plan.ids.every(i => r.q[i])) { perfect++; xp += XP.day; }
   }
   H = { days }; indexTree(); xp += H.earned.length * XP.step;
-  let level = 1; while (xp >= 50 * (level + 1) * level) level++;
   const active = d => hasWork(days[d]), first = Object.keys(days).filter(active).sort()[0];
   let streak = 0; const t = today();
-  if (first) for (let d = t; d >= first; d = shift(d, -1)) { if (active(d)) streak++; else if (d !== t && !isRest(d)) break; }
-  H = { ...H, xp, quests, perfect, level, streak, base: 50 * level * (level - 1), next: 50 * (level + 1) * level };
+  if (first) for (let d = first; d <= t; d = shift(d, 1)) { if (active(d)) xp += streakXP(++streak); else if (d !== t && !isRest(d)) streak = 0; }
+  let level = 1; while (xp >= 50 * (level + 1) * level) level++;
+  H = { ...H, xp, quests, perfect, level, streak, bonus: streakXP(active(t) ? streak : streak + 1), base: 50 * level * (level - 1), next: 50 * (level + 1) * level };
 }
 
 /* ---------- daily plan ---------- */
@@ -150,16 +152,16 @@ function weightGoal(ex, day) {
   return Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
 }
 function complete(day, id, feel, n, w) {
-  const before = H.level, had = H.mastered, was = H.days[day]?.q[id];
+  const before = H.level, xp = H.xp, had = H.mastered, was = H.days[day]?.q[id];
   const p = plan(day), ex = EX[id];
   if (!H.days[day]?.plan) Store.put(day, 'plan', p, true);
   Store.put(day, 'q:' + id, { done: true, feel: feel || null, target: n, sets: ex.sets, secs: Math.round(seconds(ex, n)), light: p.light || undefined, w: w || undefined });
   if (cheer(had, ex)) return;
   if (was) { if (was.feel || !toastEl.className) toast('Updated'); return; }   // a first rating leaves the message for finishing on screen
-  const all = p.ids.every(i => H.days[day].q[i]);
+  const all = p.ids.every(i => H.days[day].q[i]), gain = H.xp - xp, first = day === today() && H.bonus && Object.keys(H.days[day].q).length === 1 && !Object.keys(H.days[day].l).length;
   if (H.level > before) { party(); toast(`Level ${H.level}!` + (KITS.some(k => k[1] === H.level) ? ' New shirt unlocked in Setup.' : '')); }
-  else if (all && p.ids.includes(id)) { party(); toast('All quests done. +50 XP'); }
-  else toast('+20 XP');
+  else if (all && p.ids.includes(id)) { party(); toast(`All quests done. +${gain} XP`); }
+  else toast(`+${gain} XP${first ? `, with ${H.bonus} for your ${H.streak}-day streak` : ''}`);
 }
 // Celebrate a milestone this exercise has just reached.
 function cheer(had, ex) {
@@ -192,7 +194,7 @@ function viewToday() {
     <div>${picks('place', [['home', 'At home'], ['gym', 'At the gym']], placeOf(cur))}<h1 style="margin-top:14px">${nx ? (rest && !n ? 'Rest day. Stretch if you like' : nx.name) : 'Every quest done'}</h1>
       <p>${nx ? `${goalTag(nx.id) ? goalTag(nx.id) + '. ' : ''}${fmt(nx, goal(nx, cur))}${withW(nx, weightGoal(nx, cur))}. ${nx.works}.` : 'Nice work. Pick anything from Guides if you want more.'}</p>
       ${nx ? `<button class="go big" data-open="${nx.id}">${n ? 'Next quest' : 'Start'}</button>` : ''}
-      <div class="score"><span><b>${n} of ${p.ids.length}</b><small>quests</small></span><span><b>${H.streak} day${H.streak === 1 ? '' : 's'}</b><small>streak</small></span><span><b>Level ${H.level}</b><small>${H.next - H.xp} XP to next</small></span><div class="xp"><i style="width:${(H.xp - H.base) / (H.next - H.base) * 100}%"></i></div></div></div>
+      <div class="score"><span><b>${n} of ${p.ids.length}</b><small>quests</small></span><span><b>${H.streak} day${H.streak === 1 ? '' : 's'}</b><small>streak${H.bonus ? `, +${H.bonus} XP today` : ''}</small></span><span><b>Level ${H.level}</b><small>${H.next - H.xp} XP to next</small></span><div class="xp"><i style="width:${(H.xp - H.base) / (H.next - H.base) * 100}%"></i></div></div></div>
   </div></section>
   <section class="band"><div class="row" style="justify-content:space-between"><div><h2>${isT ? "Today's quests" : 'Quests'}</h2>${left.length ? `<small>About ${Math.max(1, Math.round(left.reduce((a, i) => a + session(EX[i], goal(EX[i], cur)), 0) / 60))} min to go</small>` : ''}</div><span class="row">${left.length ? `<button data-light>${p.light ? 'Back to full targets' : 'Make it lighter'}</button><button data-shuffle>Shuffle</button>` : ''}</span></div>
     ${!p.light && left.length && (c.energy <= 2 || c.sore >= 4) ? '<p style="margin-top:12px">You logged low energy or high soreness. A lighter day still keeps your streak.</p>' : ''}
@@ -229,7 +231,7 @@ function viewProgress() {
   const badges = [['First step', 'Finish 1 quest', H.quests >= 1], ['Three in a row', 'Reach a 3-day streak', maxStreak() >= 3], ['Full week', 'Reach a 7-day streak', maxStreak() >= 7], ['Clean sweep', 'Finish every quest in a day', H.perfect >= 1], ['All-rounder', 'Try all four types', cats.size === 4], ['Bendy', 'Finish 25 flexibility quests', flex >= 25], ['Half century', 'Finish 50 quests', H.quests >= 50], ['Unstoppable', 'Reach a 30-day streak', maxStreak() >= 30], ...Object.keys(QUESTS).filter(g => goalOn(g) || mastered(g)).map(g => [QUESTS[g].done ? 'Core questline' : QUESTS[g].name, 'Finish the questline', mastered(g)])];
   const line = (k, title, u, tip) => { LINES[k] = { s: () => series(k), u: () => u }; const s = series(k); return `<div><h2>${title}</h2>${s.length ? `<p class="read" id="read-${k}"></p><svg class="chart" data-line="${k}" role="img" aria-label="${title} over time"></svg><small>Dots are your entries. The line is the average of the 7 days up to each one, so single-day noise fades.</small>` : `<p class="soft" style="margin-top:10px">${tip}</p>`}</div>`; };
   return `<section class="hero"><div class="band" style="display:block"><h1>${H.quests ? `${H.quests} quest${H.quests === 1 ? '' : 's'} finished` : 'Your progress starts here'}</h1><div class="score"><span><b>${H.xp}</b><small>total XP</small></span><span><b>${H.streak}</b><small>current streak</small></span><span><b>${maxStreak()}</b><small>best streak</small></span><span><b>${H.perfect}</b><small>full days</small></span></div>
-    <details style="margin-top:14px"><summary>How you earn XP</summary><ul style="margin:8px 0;padding-inline-start:20px;max-width:60ch"><li><b>+${XP.quest} XP</b> for each quest, whatever its size.</li><li><b>+${XP.day} XP</b> extra when you finish every quest on a day's list.</li><li><b>+${XP.step} XP</b> for each skill tree step you master by training. Steps you mark as already done give none.</li><li><b>+${XP.lift} XP</b> for each exercise you save on the Lifts page.</li></ul><p>Your streak gives no extra XP. You are level ${H.level}, with ${H.next - H.xp} XP to the next one. Levels unlock new shirts in Setup.</p></details></div></section>
+    <details style="margin-top:14px"><summary>How you earn XP</summary><ul style="margin:8px 0;padding-inline-start:20px;max-width:60ch"><li><b>+${XP.quest} XP</b> for each quest, whatever its size.</li><li><b>+${XP.day} XP</b> extra when you finish every quest on a day's list.</li><li><b>+${XP.step} XP</b> for each skill tree step you master by training. Steps you mark as already done give none.</li><li><b>+${XP.lift} XP</b> for each exercise you save on the Lifts page.</li><li><b>+${XP.streak} to +${XP.streakMax} XP</b> a day for a streak: +${XP.streak} on day 2, +${XP.streak * 2} on day 3, and so on up to +${XP.streakMax} from day ${XP.streakMax / XP.streak + 1}. Rest days do not break it.</li></ul><p>You are level ${H.level}, with ${H.next - H.xp} XP to the next one. Levels unlock new shirts in Setup.</p></details></div></section>
   ${comparison()}
   <section class="band two"><div><h2>Active minutes, last 14 days</h2><p class="read" id="read-bars">${Math.round(m.reduce((a, b) => a + b))} minutes in total. Estimated from quest targets, not counting lifts.</p><div class="bars">${ds.map((d, i) => `<button data-bar="${nice(d)}: ${Math.round(m[i])} min" aria-label="${nice(d)}: ${Math.round(m[i])} minutes"><i style="height:${m[i] / top * 100}%"></i></button>`).join('')}</div><div class="ends"><span>${nice(ds[0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
   ${shows.reach() ? line('reach', `Toe reach, ${uL()}`, uL(), 'Log your toe reach in the daily check-in to see your flexibility change.') : ''}${shows.waist() ? line('waist', `Waist, ${uL()}`, uL(), 'Log your waist once a week in the check-in to see the trend for the visible abs questline.') : ''}${shows.weight() ? line('weight', `Weight, ${uW()}`, uW(), 'Log your weight in the check-in if you want to track it. It is optional.') : ''}</section>
