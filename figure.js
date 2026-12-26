@@ -1,0 +1,59 @@
+// Draws the coach. A pose gives hip, torso angle, feet and hands; knees and elbows are solved
+// so that limbs never change length.
+//   h hip [x,y] · a torso angle (0 up, 90 right) · f ankles · d hands · t toe direction
+//   k/e knee and elbow bend side · H head angle · c spine curve (positive rounds the back)
+//   l torso length, below 1 when leaning toward the viewer
+const LEG = 34, ARM = 24, TORSO = 48;
+const rad = d => d * Math.PI / 180;
+const two = v => Array.isArray(v) ? v : [v, v];
+function joint(A, B, len, s) {
+  let dx = B[0] - A[0], dy = B[1] - A[1], D = Math.hypot(dx, dy) || .01;
+  const ux = dx / D, uy = dy / D, d = Math.min(D, len * 2 - .01), h = Math.sqrt(Math.max(0, len * len - d * d / 4));
+  return { j: [A[0] + ux * d / 2 + s * h * uy, A[1] + uy * d / 2 - s * h * ux], end: [A[0] + ux * d, A[1] + uy * d] };
+}
+function mix(p, q, t) {
+  const m = (x, y) => Array.isArray(x) ? x.map((v, i) => m(v, y[i])) : x + (y - x) * t;
+  const full = o => ({ h: o.h, a: o.a, H: o.H ?? o.a, c: o.c || 0, l: o.l || 1, f: o.f, d: o.d, t: two(o.t), k: o.k || [1, 1], e: o.e || [-1, -1] });
+  const P = full(p), Q = full(q), out = {};
+  for (const k in P) out[k] = m(P[k], Q[k]);
+  return out;
+}
+function figureInner(ex, t, kit) {
+  const o = mix(ex.pose[0], ex.pose[1], t), n = v => v.toFixed(1), P = p => n(p[0]) + ' ' + n(p[1]);
+  const u = [Math.sin(rad(o.a)), -Math.cos(rad(o.a))], neck = [o.h[0] + u[0] * TORSO * o.l, o.h[1] + u[1] * TORSO * o.l];
+  const mid = [(o.h[0] + neck[0]) / 2 + u[1] * o.c * 2, (o.h[1] + neck[1]) / 2 - u[0] * o.c * 2];
+  const head = [neck[0] + Math.sin(rad(o.H)) * 17, neck[1] - Math.cos(rad(o.H)) * 17];
+  const leg = i => {
+    const { j, end } = joint(o.h, o.f[i], LEG, o.k[i]), a = rad(o.t[i]);
+    const toe = [end[0] + Math.sin(a) * 11, end[1] - Math.cos(a) * 11], half = [(o.h[0] + j[0] * 2) / 3, (o.h[1] + j[1] * 2) / 3];
+    return `<g class="${i ? 'far' : 'near'}"><path class="skin" d="M${P(o.h)}L${P(j)}L${P(end)}"/><path class="short" d="M${P(o.h)}L${P(half)}"/><path class="shoe" d="M${P(end)}L${P(toe)}"/></g>`;
+  };
+  const arm = i => { const { j, end } = joint(neck, o.d[i], ARM, o.e[i]); return `<path class="skin arm ${i ? 'far' : 'near'}" d="M${P(neck)}L${P(j)}L${P(end)}"/>`; };
+  const H = o.H.toFixed(1), front = o.k[0] < 0;   // front view: arms go behind the head
+  const [kind, x, y, w] = ex.prop || [];
+  const prop = { wall: `<rect class="wall" x="${x}" y="-60" width="12" height="221"/>`, box: `<rect class="wall" x="${x}" y="${y}" width="${w}" height="${161 - y}" rx="3"/>`, bar: `<path class="post" d="M${x} ${y}V160"/><circle class="grip" cx="${x}" cy="${y}" r="5"/>`, pole: `<path class="pole" d="M${x} -40V160"/>` }[kind] || '';
+  return `${prop}<ellipse class="shade" cx="${n(kind === 'bar' || kind === 'pole' ? 122 : (o.h[0] + neck[0] + o.f[0][0]) / 3)}" cy="162" rx="58" ry="4"/>` +
+    arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
+    `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0));
+}
+const figure = (ex, t = 1, cls = '') => `<svg class="fig ${cls}" viewBox="${ex.vb || '4 -22 232 190'}" role="img" aria-label="${ex.name} position">${figureInner(ex, t)}</svg>`;
+
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let raf = 0;
+// Animate every [data-anim] element on screen; with reduced motion, show start and finish instead.
+function animateFigures() {
+  cancelAnimationFrame(raf);
+  const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) }));
+  for (const { el, ex } of list) el.innerHTML = still.matches ? figure(ex, 0) + figure(ex, 1) : figure(ex, 0);
+  if (still.matches || !list.length) return;
+  const svgs = list.map(({ el, ex }) => ({ svg: el.firstChild, ex })), t0 = performance.now();
+  const tick = now => {
+    for (const { svg, ex } of svgs) {
+      const c = -Math.cos((now - t0) / 1000 / (ex.sp || 2.6) * 2 * Math.PI), k = Math.max(-1, Math.min(1, c * 1.25));
+      svg.innerHTML = figureInner(ex, (Math.sin(k * Math.PI / 2) + 1) / 2);
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+still.addEventListener('change', animateFigures);
