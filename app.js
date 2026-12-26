@@ -127,7 +127,7 @@ function makePlan(day, keep = [], salt = '') {
   const wanted = cats.filter(c => { const i = have.indexOf(c); if (i < 0) return true; have.splice(i, 1); });
   for (const c of [...wanted, ...cats, 'strength', 'flex', 'cardio', 'balance']) { if (!room()) break; ranked(c, day, salt).some(e => add(e.id)); }
   // Warm up, then skill work while fresh, then strength, then stretching.
-  const order = e => e.id === 'wristprep' ? 0 : e.cat === 'cardio' ? 1 : e.cat === 'balance' ? 2 : e.cat === 'strength' ? (wantedBy(e.id) ? 3 : 4) : 5;
+  const order = e => e.id === 'wristprep' ? 0 : e.cat === 'cardio' ? 1 : e.cat === 'balance' ? 2 : e.cat === 'strength' ? (wantedBy(e.id) ? 3 : 4) : 5 + WARM[e.id].rank / 10;   // splits come after the other stretches
   return { ids: ids.sort((a, b) => order(EX[a]) - order(EX[b])) };
 }
 // Keep what is done and pick the rest again, after a change of place or equipment.

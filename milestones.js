@@ -3,7 +3,7 @@
 //   for weights: target as a share of body weight (dumbbells: for one dumbbell)      for cardio: a name,
 //   or { name, km, min } for a distance to cover in one go, within min minutes if given. Its target per set is then the easy session to practise with.
 // Load targets and weeks are judgment, checked against strength tables and beginner plans. Edit them freely.
-const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1120] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] } };
+const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1185] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] } };
 for (const [id, ex, n, x, y, needs, weeks, w] of [
   ['floor1', 'floorpress', 10, 614, 629, [], [4, 1], .15], ['floor2', 'floorpress', 10, 499, 646, ['floor1'], [16, 6], .21], ['floor3', 'floorpress', 10, 387, 685, ['floor2'], [40, 28], .3], ['floorstrong', 'floorpress', 10, 256, 648, ['floor3'], [95, 85], .41],
   ['pushdown1', 'pushdown', 10, 602, 508, ['floor1'], [8, 3], .28], ['pushdown2', 'pushdown', 10, 603, 373, ['pushdown1'], [20, 12], .37], ['pushdown3', 'pushdown', 10, 489, 311, ['pushdown2'], [44, 36], .5], ['pushdownstrong', 'pushdown', 10, 359, 276, ['pushdown3'], [75, 68], .65],

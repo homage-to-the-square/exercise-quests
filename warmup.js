@@ -19,13 +19,14 @@ const DRILLS = Object.fromEntries([
   { id: 'catcowwarm', from: 'catcow', name: 'Cat-cow', amount: '6 slow breaths', secs: 40, how: 'On hands and knees, round your back, then let it dip.' },
   { id: 'wristwarm', from: 'wristprep', name: 'Wrist rocks', amount: '10 slow reps', secs: 30, how: 'On hands and knees, rock your shoulders gently over your hands and back.' },
   { id: 'bridgewarm', from: 'bridge', name: 'Glute bridge', amount: '8 slow reps', secs: 30, how: 'Lie with your knees bent, press through your heels and lift your hips.' },
+  { id: 'frogrock', from: 'frog', name: 'Frog rocks', amount: '60 seconds', secs: 60, how: 'Kneel on something soft with your knees wide and your back gently arched. Rock slowly forward and back, and breathe slowly.' },
   { id: 'halfflow', name: 'Moving half split', amount: '5 each side', secs: 45, how: 'Kneel with one foot in front. Shift your hips back to straighten that leg, then glide forward. Do not hold.', avoid: ['knees'], sp: 3.4, pose: [{ h: [112, 126], a: 4, f: [[148, 154], [58, 153]], d: [[136, 116], [138, 116]], t: [90, -90] }, { h: [90, 119], a: 42, H: 46, f: [[148, 153], [58, 153]], d: [[136, 118], [138, 119]], t: [15, -90] }] },
 ].map(d => { const e = d.from && EXERCISES.find(x => x.id === d.from); return [d.id, { avoid: [], ...(e ? { pose: e.pose, sp: e.sp, avoid: e.avoid, prop: d.id === 'easypush' ? e.prop : undefined } : {}), ...d }]; }));
 
 // [exercises, how much they need it, drills, what to do in the exercise itself]. Rank 0 needs no separate warm-up.
 const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['walk treadmill bike rower', 0, '', 'Take the first two minutes easy. They count toward your time.'],
-  ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog blockbridge blockfold wristprep halfsplit cossack straddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
+  ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog blockbridge blockfold wristprep halfsplit heelpress leglift couch kneepress frog cossack straddle pancake halfstraddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
   ['squat lunge stepup inclinepush calf bridge superman deadbug birddog bandrow pullapart', 0, '', 'Make the first three reps slow and small.'],
   ['wallsit plank sideplank hollow', 0, '', 'Start the first hold in an easier position.'],
   ['oneleg march hinge', 0, '', 'Stay near a wall for the first set.'],
@@ -55,8 +56,8 @@ const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['lsit', 7, 'wristwarm scappush armcircles', 'Then do one short hold with your feet on the floor. If your wrists are sore, skip this today.'],
   ['boxpistol pistol', 6, 'brisk easysquat anklerocks', 'Then do 2 easy reps on each side to a high seat, or holding on to something.'],
   ['fullbridge', 6, 'brisk armcircles catcowwarm wristwarm bridgewarm', 'Then do one gentle half-lift.'],
-  ['splitblock split', 1, 'brisk legswings halfflow', 'Do this last in the day. Start with a high, supported 15 seconds on each side.'],
-  ['sideblock sidesplit', 1, 'brisk sideshift', 'Do this last in the day. Start with your hips high for 15 seconds.'],
+  ['splithigh splitblock splitcushion split', 1, 'brisk legswings halfflow', 'Do this last in the day. Start with a high, supported 15 seconds on each side.'],
+  ['sideblock sidepulse sideflow sidesplit', 1, 'brisk sideshift frogrock', 'Do this last in the day. Start with your hips high for 15 seconds.'],
 ]) for (const id of ids.split(' ')) WARM[id] = { rank, drills: drills ? drills.split(' ') : [], cue };
 
 // The drills for some exercises: hardest first, no repeats, at most six, without anything you avoid or lack.

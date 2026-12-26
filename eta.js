@@ -6,8 +6,8 @@ const WEEKS = {
   pushup: [6, 18, 0, 4], bardip: [6, 12, 0, 6], boxpike: [3, 6, 1, 3], wallwalk: [2, 6, 1, 3], wallhold: [4, 10, 2, 6], toepull: [8, 20, 6, 16], handstand: [8, 24, 7, 20],
   plank: [2, 6, 0, 1], deadbug: [1, 3, 0, 1], hollow: [4, 10, 1, 5], kneeraise: [3, 8, 0, 3], legraise: [6, 16, 2, 8], lsit: [6, 16, 3, 10],
   sideplank: [2, 6, 0, 2], flaglean: [4, 10, 1, 4], tuckflag: [14, 30, 4, 14], onelegflag: [8, 18, 5, 12], straddleflag: [10, 22, 6, 16], flag: [12, 28, 8, 20],
-  lowlunge: [3, 5, 0, 2], hamstring: [3, 6, 0, 3], halfsplit: [4, 8, 2, 5], splitblock: [5, 12, 4, 8], split: [16, 52, 12, 36],
-  butterfly: [3, 5, 0, 2], cossack: [3, 7, 0, 4], straddle: [5, 12, 3, 8], sideblock: [8, 18, 5, 12], sidesplit: [36, 110, 30, 90],
+  lowlunge: [3, 5, 0, 2], hamstring: [3, 6, 0, 3], halfsplit: [4, 8, 2, 5], heelpress: [2, 5, 1, 3], leglift: [3, 6, 1, 4], couch: [3, 7, 1, 4], kneepress: [2, 5, 1, 3], splithigh: [2, 5, 1, 3], splitblock: [4, 9, 3, 6], splitcushion: [4, 10, 3, 7], split: [12, 42, 9, 29],
+  butterfly: [3, 5, 0, 2], frog: [3, 6, 0, 3], cossack: [3, 7, 0, 4], straddle: [5, 12, 3, 8], pancake: [3, 8, 2, 5], halfstraddle: [2, 5, 1, 3], sideblock: [5, 12, 3, 8], sidepulse: [4, 10, 3, 7], sideflow: [3, 8, 2, 5], sidesplit: [30, 90, 25, 74],
   squat: [2, 4, 0, 0], lunge: [2, 4, 0, 1], boxpistol: [4, 12, 1, 5], pistol: [10, 28, 4, 16], bridge: [2, 4, 0, 0], cobra: [3, 5, 0, 3], fullbridge: [12, 48, 4, 26],
 };
 // The middle of the range for your starting level.
