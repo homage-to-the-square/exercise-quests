@@ -54,7 +54,7 @@ const EXERCISES = [
   { id: 'jacks', name: 'Jumping jacks', cat: 'cardio', unit: 'sec', sets: 3, base: [25, 40, 60], step: 5, avoid: ['knees', 'impact', 'shoulders'], works: 'Heart and whole body', sp: 1,
     how: ['Stand with feet together and arms by your sides.', 'Jump your feet out as your arms swing overhead.', 'Land softly with your knees slightly bent.', 'Jump back in and find a steady rhythm.'],
     watch: 'Land quietly. If you get loud, slow down.', easier: 'Step out one side at a time without jumping.', harder: 'Pick up the pace for the last ten seconds.',
-    icon: .34,   // the arms swing out in an arc, and the feet leave the floor on the way out and back
+    solo: 1, icon: .34,   // solo: seen only from the front. The arms swing out in an arc, and the feet leave the floor on the way out and back
     pose: Array.from({ length: 16 }, (_, i) => { const s = (1 - Math.cos(i * Math.PI / 8)) / 2, up = 5 * Math.abs(Math.sin(i * Math.PI / 8)), y = 86 + 5 * s - up, w = 5 + 21 * s, r = (22 + 136 * s) * Math.PI / 180, x = 12 + 46 * Math.sin(r), hy = y - 48 + 46 * Math.cos(r); return { ...FRONT, h: [120, y], a: 0, f: [[120 - w, 154 - s - up], [120 + w, 154 - s - up]], d: [[120 - x, hy], [120 + x, hy]] }; }) },
   { id: 'highknees', name: 'High knees', cat: 'cardio', unit: 'sec', sets: 3, base: [20, 30, 45], step: 5, avoid: ['knees', 'impact'], works: 'Heart, hips and legs', sp: .8,
     how: ['Stand tall with elbows bent.', 'Drive one knee toward hip height.', 'Switch legs quickly, landing on the balls of your feet.', 'Swing the opposite arm with each knee.'],
