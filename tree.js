@@ -54,7 +54,7 @@ function questMoves(g, turn, place, lines) {
 
 const Z = 1.2;
 let tab = 'cal', sel = 'start', zoom = innerWidth < 700 ? .7 : .85, view = null;
-const fmtN = id => fmt(exOf(id), TREE[id][0]) + (TREE[id][4]?.w ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w.join('× or ')}× your body weight` : '');
+const fmtN = id => fmt(exOf(id), TREE[id][0]) + (TREE[id][4]?.w ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w}× your body weight` : '');
 const unsized = id => TREE[id][4]?.w && !loadGoal(id);
 const stateOf = id => mastered(id) ? 'Mastered' : open(id) ? 'Open' : 'Locked';
 const ABOUT = {
@@ -62,9 +62,9 @@ const ABOUT = {
   strength: 'The weights are milestones, not something to try on day one. Start light, stop with a rep or two in reserve, and add weight in small steps. Sets you save on the Lifts page under the same exercise name count too. Get advice first if you have back, hip, knee or shoulder pain, or if you are pregnant or recently gave birth. The targets are rules of thumb, not coaching standards.',
   cardio: 'Adults are advised to get 150 to 300 minutes of moderate activity a week, or 75 to 150 minutes of vigorous activity, and any amount helps. See a doctor first if you have heart disease, diabetes or kidney disease, or if you get chest pain, dizziness, fainting or unusual breathlessness. Stop and get emergency help for chest pain, fainting or severe breathlessness during exercise.',
 };
-const sizing = s => `<div class="sizing"><label>Your body weight, ${uW()}<input id="bw" type="number" inputmode="decimal" min="25" max="${imperial() ? 700 : 320}" step="any" value="${showW(s.bw)}"></label><fieldset><legend>Target set</legend>${picks('scale', [['high', 'Higher'], ['low', 'Lower']], s.scale)}</fieldset><small>Both are needed to work out your weights. Higher is based on typical numbers for men and Lower on typical numbers for women. Pick whichever fits you, and change it any time.</small></div>`;
+const sizing = s => `<div class="sizing"><label>Your body weight, ${uW()}<input id="bw" type="number" inputmode="decimal" min="25" max="${imperial() ? 700 : 320}" step="any" value="${showW(s.bw)}"></label><small>This sets the weight for each milestone. The targets are based on typical numbers for men, from a first month up to a strong lifter who focuses on that exercise. Already lifting? Tap the heaviest step you can do, then "I can already do this", and the ones before it are marked too.</small></div>`;
 function viewTree() {
-  const T = TREES[tab], mine = Object.keys(TREE).filter(id => treeOf(id) === tab), quests = Object.entries(QUESTS).filter(([g]) => treeOf(g) === tab);
+  const T = TREES[tab], mine = Object.keys(TREE).filter(id => treeOf(id) === tab), quests = Object.entries(QUESTS).filter(([g, q]) => treeOf(g) === tab && (!q.after || goalOn(g) || mastered(q.after)));
   const onPath = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), at = id => TREE[id] ? TREE[id].slice(1, 3) : T.hub, [W, Ht] = T.size, s = settings();
   const edges = mine.flatMap(id => (TREE[id][3].length ? TREE[id][3] : ['start']).map(p => { const [a, b] = at(p), [c, d] = at(id); return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" class="${mastered(id) ? 'got' : onPath.has(id) ? 'want' : ''}"/>`; }));
   const nodes = mine.map(id => `<button id="node-${id}" class="node ${stateOf(id).toLowerCase()} ${QUESTS[id] ? 'key' : ''} ${onPath.has(id) ? 'want' : ''}" data-node="${id}" aria-pressed="${sel === id}" aria-label="${esc(nodeName(id))}, ${stateOf(id)}" style="left:${at(id)[0] * Z}px;top:${at(id)[1] * Z}px">${figure(exOf(id), .95)}<span>${nodeName(id)}</span></button>`);
@@ -98,7 +98,7 @@ function centre(id) { const t = $('#treemap'), [x, y] = TREE[id]?.slice(1, 3) ||
 function treeClick(d) {
   if (d.node) { sel = d.node; render(); if (d.jump) { centre(sel); $('#treemap').scrollIntoView({ block: 'center' }); } }
   else if (d.zoom) { const t = $('#treemap'), old = zoom, c = [(t.scrollLeft + t.clientWidth / 2) / old, (t.scrollTop + t.clientHeight / 2) / old]; zoom = Math.min(1.2, Math.max(.4, zoom + d.zoom * .15)); view = [c[0] * zoom - t.clientWidth / 2, c[1] * zoom - t.clientHeight / 2]; render(); }
-  else if (d.goal) { const on = goalOn(d.goal); setting({ goals: on ? settings().goals.filter(g => g !== d.goal) : [...settings().goals, d.goal] }); toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[d.goal].name} questline started.${unsized(d.goal) ? ' Set your body weight and target set at the top so milestones can count.' : ''}`); }
+  else if (d.goal) { const on = goalOn(d.goal); setting({ goals: on ? settings().goals.filter(g => g !== d.goal) : [...settings().goals, d.goal] }); toast(on ? 'Questline stopped. Your progress stays.' : `${QUESTS[d.goal].name} questline started.${unsized(d.goal) ? ' Enter your body weight at the top so milestones can count.' : ''}`); }
   else if (d.have) { setting({ home: [...settings().home, d.have] }); replan(today()); }
   else if (d.mark) Store.put('profile', 'node:' + d.mark, mastered(d.mark) ? { done: false, since: shift(today(), 1) } : { done: true, since: '' });
   else return false;

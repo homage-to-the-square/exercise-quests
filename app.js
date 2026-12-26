@@ -10,17 +10,17 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const nice = (s, o = { weekday: 'long', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString(undefined, o);
 
 /* ---------- settings ---------- */
-const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'imperial', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, scale: null, views: 2 };
+const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'imperial', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, views: 2 };
 // Each setting is its own entry, so two devices changing different settings never undo each other.
 let kept = null;   // read once per data change
 const settings = () => kept ||= Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
 function setting(o) {
-  // Weight targets follow body weight, target set and units. Remember which applied when, so earned milestones stand.
+  // Weight targets follow body weight and units. Remember which applied when, so earned milestones stand.
   const z = { ...settings(), ...o };
-  if (('bw' in o || 'scale' in o || 'units' in o) && z.bw && z.scale) {
+  if (('bw' in o || 'units' in o) && z.bw) {
     const log = Store.get('profile', 'set:sizes')?.log || [], last = log[log.length - 1], again = last?.on === today() && !('units' in o);   // a second change today corrects the first
     const from = !last ? '' : again ? last.from : hasWork(H.days[today()]) ? shift(today(), 1) : today();
-    Store.put('profile', 'set:sizes', { log: [...(again ? log.slice(0, -1) : log), { from, on: today(), bw: z.bw, scale: z.scale, units: z.units }] });
+    Store.put('profile', 'set:sizes', { log: [...(again ? log.slice(0, -1) : log), { from, on: today(), bw: z.bw, units: z.units }] });
   }
   for (const k in o) {
     if (k !== 'rest') { Store.put('profile', 'set:' + k, { v: o[k] }); continue; }
@@ -407,7 +407,6 @@ app.addEventListener('input', e => {
 app.addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'tab') { tab = t.value; sel = 'start'; view = null; render(); }
-  else if (t.name === 'scale') setting({ scale: t.value });
   else if (t.id === 'bw') { if (!t.checkValidity()) return toast('Please enter a valid body weight'); setting({ bw: t.value === '' ? null : imperial() ? +t.value / 2.2046226 : +t.value }); refresh(); }
   else if (t.name === 'place') {
     const day = cur;
