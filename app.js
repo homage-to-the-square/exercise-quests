@@ -36,8 +36,9 @@ const shows = { reach: () => goalOn('split') || goalOn('sidesplit'), waist: () =
 
 /* ---------- history, XP, streak ---------- */
 const hasWork = r => !!r && Object.keys(r.q).length + Object.keys(r.l).length > 0;
-const XP = { quest: 20, day: 30, step: 50, lift: 10, streak: 5, streakMax: 25 };
+const XP = { quest: 20, questDeep: 5, day: 30, step: 50, stepDeep: 25, lift: 10, streak: 5, streakMax: 25 };   // Deep: extra for each level further into a skill tree
 // Extra XP on the nth training day of a streak: nothing on the first, then growing up to the cap.
+const stepXP = id => XP.step + XP.stepDeep * (depth(id) - 1), questXP = ex => XP.quest + XP.questDeep * (exDepth(ex) - 1);
 const streakXP = n => Math.min(XP.streakMax, XP.streak * Math.max(0, n - 1));
 let H;   // rebuilt whenever data changes
 function index() {
@@ -50,11 +51,11 @@ function index() {
   }
   let xp = 0, quests = 0, perfect = 0;
   for (const r of Object.values(days)) {
-    const done = Object.keys(r.q); quests += done.length; xp += done.length * XP.quest;
+    const done = Object.keys(r.q); quests += done.length; for (const id of done) xp += questXP(id);
     xp += Object.keys(r.l).length * XP.lift;
     if (r.plan?.ids.length && r.plan.ids.every(i => r.q[i])) { perfect++; xp += XP.day; }
   }
-  H = { days }; indexTree(); xp += H.earned.length * XP.step;
+  H = { days }; indexTree(); for (const id of H.earned) xp += stepXP(id);
   const active = d => hasWork(days[d]), first = Object.keys(days).filter(active).sort()[0];
   let streak = 0; const t = today();
   if (first) for (let d = first; d <= t; d = shift(d, 1)) { if (active(d)) xp += streakXP(++streak); else if (d !== t && !isRest(d)) streak = 0; }
@@ -176,7 +177,7 @@ function complete(day, id, feel, n, w) {
 function cheer(had, ex) {
   // Two trees can share an exercise: name the step from a questline that is on, then the one asking for more.
   const on = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), got = [...H.mastered].filter(i => !had.has(i) && exOf(i) === ex).sort((a, b) => on.has(a) - on.has(b) || (ex.load ? 0 : TREE[a][0] - TREE[b][0])).pop(); if (!got) return false;
-  party(); toast(QUESTS[got] ? QUESTS[got].done || `${QUESTS[got].name} questline complete!` : `${nodeName(got)} mastered! +50 XP`); return true;
+  party(); toast((QUESTS[got] ? QUESTS[got].done || `${QUESTS[got].name} questline complete!` : `${nodeName(got)} mastered!`) + (H.earned.includes(got) ? ` +${stepXP(got)} XP` : '')); return true;
 }
 function undo(day, id) { Store.put(day, 'q:' + id, { done: false }); toast('Marked as not done'); }
 
@@ -196,7 +197,7 @@ const withW = (ex, kg) => ex.load && kg ? ` at ${showW(kg)} ${uW()}` : '';
 function viewToday() {
   const p = plan(cur), done = H.days[cur]?.q || {}, left = p.ids.filter(i => !done[i]), nx = EX[left[0]], isT = cur === today(), rest = isRest(cur), c = H.days[cur]?.checkin || {}, s = settings(), measures = ['weight', 'reach', 'waist'].filter(k => shows[k]());
   const show = nx || EX[p.ids[p.ids.length - 1]], n = p.ids.length - left.length, extra = Object.keys(done).filter(i => !p.ids.includes(i));
-  const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}<br>${d ? `${XP.quest} XP earned` : `+${XP.quest} XP`}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
+  const card = id => { const e = EX[id], d = done[id]; return `<li class="${d ? 'done' : ''}"><button class="open" data-open="${id}">${figure(e, .95)}<span><h3>${e.name}</h3><small>${fmt(e, d ? d.target : goal(e, cur))}${withW(e, d ? d.w : weightGoal(e, cur))}<br>${goalTag(id) || CATS[e.cat]}<br>${d ? `${questXP(id)} XP earned` : `+${questXP(id)} XP`}</small></span></button><button class="check" data-check="${id}" aria-pressed="${!!d}" aria-label="${d ? 'Undo' : 'Mark done'}: ${e.name}">${d ? '✓' : ''}</button>${d ? '' : `<button class="plain swap" data-swap="${id}">Swap for another</button>`}</li>`; };
   return `<section class="hero"><div class="band">
     <div class="stage" data-anim="${show.id}"></div>
     <div class="daybar"><button data-day="-1" aria-label="Previous day">‹</button><span>${isT ? 'Today, ' : ''}${nice(cur, { weekday: 'short', month: 'short', day: 'numeric' })}</span><button data-day="1" aria-label="Next day" ${isT ? 'disabled' : ''}>›</button></div>
@@ -240,7 +241,7 @@ function viewProgress() {
   const badges = [['First step', 'Finish 1 quest', H.quests >= 1], ['Three in a row', 'Reach a 3-day streak', maxStreak() >= 3], ['Full week', 'Reach a 7-day streak', maxStreak() >= 7], ['Clean sweep', 'Finish every quest in a day', H.perfect >= 1], ['All-rounder', 'Try all four types', cats.size === 4], ['Bendy', 'Finish 25 flexibility quests', flex >= 25], ['Half century', 'Finish 50 quests', H.quests >= 50], ['Unstoppable', 'Reach a 30-day streak', maxStreak() >= 30], ...Object.keys(QUESTS).filter(g => goalOn(g) || mastered(g)).map(g => [QUESTS[g].done ? 'Core questline' : QUESTS[g].name, 'Finish the questline', mastered(g)])];
   const line = (k, title, u, tip) => { LINES[k] = { s: () => series(k), u: () => u }; const s = series(k); return `<div><h2>${title}</h2>${s.length ? `<p class="read" id="read-${k}"></p><svg class="chart" data-line="${k}" role="img" aria-label="${title} over time"></svg><small>Dots are your entries. The line is the average of the 7 days up to each one, so single-day noise fades.</small>` : `<p class="soft" style="margin-top:10px">${tip}</p>`}</div>`; };
   return `<section class="hero"><div class="band" style="display:block"><h1>${H.quests ? `${H.quests} quest${H.quests === 1 ? '' : 's'} finished` : 'Your progress starts here'}</h1><div class="score"><span><b>${H.xp}</b><small>total XP</small></span><span><b>${H.streak}</b><small>current streak</small></span><span><b>${maxStreak()}</b><small>best streak</small></span><span><b>${H.perfect}</b><small>full days</small></span></div>
-    <details style="margin-top:14px"><summary>How you earn XP</summary><ul style="margin:8px 0;padding-inline-start:20px;max-width:60ch"><li><b>+${XP.quest} XP</b> for each quest, whatever its size.</li><li><b>+${XP.day} XP</b> extra when you finish every quest on a day's list.</li><li><b>+${XP.step} XP</b> for each skill tree step you master by training. Steps you mark as already done give none.</li><li><b>+${XP.lift} XP</b> for each exercise you save on the Lifts page.</li><li><b>+${XP.streak} to +${XP.streakMax} XP</b> a day for a streak: +${XP.streak} on day 2, +${XP.streak * 2} on day 3, and so on up to +${XP.streakMax} from day ${XP.streakMax / XP.streak + 1}. Rest days do not break it.</li></ul><p>You are level ${H.level}, with ${H.next - H.xp} XP to the next one. Levels unlock new shirts in Setup.</p></details></div></section>
+    <details style="margin-top:14px"><summary>How you earn XP</summary><ul style="margin:8px 0;padding-inline-start:20px;max-width:60ch"><li><b>+${XP.quest} XP</b> for each quest, plus ${XP.questDeep} for every level its move sits deeper in the skill tree. A muscle-up gives ${questXP('muscleup')}.</li><li><b>+${XP.day} XP</b> extra when you finish every quest on a day's list.</li><li><b>+${XP.step} XP</b> for each skill tree step you master by training, plus ${XP.stepDeep} for every level deeper. Mastering the muscle-up gives ${stepXP('muscleup')}. Steps you mark as already done give none.</li><li><b>+${XP.lift} XP</b> for each exercise you save on the Lifts page.</li><li><b>+${XP.streak} to +${XP.streakMax} XP</b> a day for a streak: +${XP.streak} on day 2, +${XP.streak * 2} on day 3, and so on up to +${XP.streakMax} from day ${XP.streakMax / XP.streak + 1}. Rest days do not break it.</li></ul><p>You are level ${H.level}, with ${H.next - H.xp} XP to the next one. Levels unlock new shirts in Setup.</p></details></div></section>
   ${comparison()}
   <section class="band two"><div><h2>Active minutes, last 14 days</h2><p class="read" id="read-bars">${Math.round(m.reduce((a, b) => a + b))} minutes in total. Estimated from quest targets, not counting lifts.</p><div class="bars">${ds.map((d, i) => `<button data-bar="${nice(d)}: ${Math.round(m[i])} min" aria-label="${nice(d)}: ${Math.round(m[i])} minutes"><i style="height:${m[i] / top * 100}%"></i></button>`).join('')}</div><div class="ends"><span>${nice(ds[0], { month: 'short', day: 'numeric' })}</span><span>Today</span></div></div>
   ${shows.reach() ? line('reach', `Toe reach, ${uL()}`, uL(), 'Log your toe reach in the daily check-in to see your flexibility change.') : ''}${shows.waist() ? line('waist', `Waist, ${uL()}`, uL(), 'Log your waist once a week in the check-in to see the trend for the visible abs questline.') : ''}${shows.weight() ? line('weight', `Weight, ${uW()}`, uW(), 'Log your weight in the check-in if you want to track it. It is optional.') : ''}</section>

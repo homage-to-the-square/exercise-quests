@@ -19,6 +19,9 @@ const QUESTS = {
   lsit: { name: 'Visible abs', done: 'Core questline complete!', eta: 'L-sit ETA', day: 0, note: 'The estimate is for the L-sit, because nobody can put a date on visible abs. These moves build the muscle. Whether it shows depends mostly on body fat, which comes down to how you eat overall, and ab exercises do not burn belly fat in particular. The point where abs show varies a lot between people. Log your waist once a week and watch the trend. Avoid crash diets, and stop this questline if tracking starts to weigh on you.' },
   handstand: { name: 'Handstand', day: 1 }, flag: { name: 'Human flag', day: 1 }, sidesplit: { name: 'Side split', day: 1, flat: 1, note: 'Also called the middle split. Do not force it straight down. Tip your pelvis forward and turn your knees up, which gives your hips room, and build control with the pulses. The estimate is for hips on the floor, and some people never get completely flat because of the shape of their hips. Until you get there, rate the last move "Too hard" so it does not count as mastered. Stop if you feel pinching or sharp pain in the hip.' }, pistol: { name: 'Pistol squat', day: 1 }, fullbridge: { name: 'Full backbend', day: 1 },
 };
+// How many steps deep a node sits, counting the longest way to it. An exercise counts from the first place it appears.
+const deep = {}, depth = id => deep[id] ??= 1 + Math.max(0, ...TREE[id][3].map(depth));
+let exDeep; const exDepth = ex => (exDeep ||= Object.keys(TREE).reduce((m, id) => { const e = exOf(id).id; m[e] = Math.min(m[e] || 99, depth(id)); return m; }, {}))[ex] || 1;
 const goalOn = g => settings().goals.includes(g);
 const exOf = id => EX[TREE[id][4]?.ex || id], treeOf = id => TREE[id][4]?.tree || 'cal';
 const mastered = id => H.mastered.has(id), open = id => TREE[id][3].every(mastered);
@@ -108,7 +111,7 @@ function panel() {
   if (!TREE[sel]) return '<h2>Pick a node</h2><p>The large nodes are the big skills. Tap one to see the questline that leads to it.</p>';
   const ex = exOf(sel), q = QUESTS[sel], n = passes(sel), got = mastered(sel);
   const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(exOf(i), 'home')))];
-  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(sel)}${once(sel) ? '' : ' on two days'}.${TREE[sel][4]?.km ? ` Log it on the Lifts page as "${TIMED[ex.id]}". Daily quests are your easy practice, up to ${TREE[sel][0]} min.` : ''}${n ? ' One day done.' : ''}`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
+  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(sel)}${once(sel) ? '' : ' on two days'}.${TREE[sel][4]?.km ? ` Log it on the Lifts page as "${TIMED[ex.id]}". Daily quests are your easy practice, up to ${TREE[sel][0]} min.` : ''}${n ? ' One day done.' : ''} Worth ${stepXP(sel)} XP.`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
     ${got ? '' : `<p><b>${etaText(sel, true)}</b></p>`}
     ${need.map(g => g === 'gym' ? '<p>This needs a gym.</p>' : `<p>To do this at home: ${GEAR[g].toLowerCase()}. <button class="plain" data-have="${g}">I have this at home</button>${gearAt('gym').includes(g) ? '' : ' Your gym list does not include it either.'}</p>`).join('')}
     ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${nodeName(i)}${mastered(i) ? ' ✓' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
