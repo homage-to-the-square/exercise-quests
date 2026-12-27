@@ -54,7 +54,7 @@ let raf = 0;
 function animateFigures() {
   cancelAnimationFrame(raf);
   const list = [...document.querySelectorAll('[data-anim]')].map(el => ({ el, ex: EXERCISES.find(e => e.id === el.dataset.anim) || DRILLS[el.dataset.anim] })), both = settings().views === 2;
-  for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, ex.pose.length > 2 ? .5 : 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
+  for (const { el, ex } of list) el.innerHTML = (still.matches ? [0, ex.pose.length > 2 ? ex.icon ?? .5 : 1] : [0]).map(t => figure(ex, t) + (both ? corner(ex, t) : '')).join('');
   if (still.matches || !list.length) return;
   const svgs = list.flatMap(({ el, ex }) => [...el.children].map((svg, i) => ({ svg, ex, draw: i % 2 && both ? cornerInner : firstInner }))), t0 = performance.now();
   const tick = now => {

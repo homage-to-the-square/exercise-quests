@@ -163,7 +163,7 @@ EXERCISES.push(
 
 // Lift log. Types: wr weight and reps · r reps · t seconds · d distance and minutes
 const LIFTS = Object.fromEntries([
-  ['wr', 'Back squat, Front squat, Deadlift, Romanian deadlift, Sumo deadlift, Bench press, Incline bench press, Dumbbell bench press, Overhead press, Dumbbell shoulder press, Barbell row, Dumbbell row, Lat pulldown, Seated cable row, Leg press, Leg curl, Leg extension, Hip thrust, Goblet squat, Bulgarian split squat, Dumbbell lunge, Biceps curl, Hammer curl, Triceps pushdown, Skull crusher, Lateral raise, Face pull, Chest fly, Standing calf raise, Kettlebell swing, Weighted pull-up, Weighted dip, Shrug, Farmer carry'],
+  ['wr', 'Back squat, Front squat, Deadlift, Romanian deadlift, Loaded walking lunge, Squat to press, Sumo deadlift, Bench press, Incline bench press, Dumbbell bench press, Overhead press, Dumbbell shoulder press, Barbell row, Dumbbell row, Lat pulldown, Seated cable row, Leg press, Leg curl, Leg extension, Hip thrust, Goblet squat, Bulgarian split squat, Dumbbell lunge, Biceps curl, Hammer curl, Triceps pushdown, Skull crusher, Lateral raise, Face pull, Chest fly, Standing calf raise, Kettlebell swing, Weighted pull-up, Weighted dip, Shrug, Farmer carry'],
   ['r', 'Pull-up, Chin-up, Push-up, Parallel bar dip, Inverted row, Hanging leg raise, Sit-up, Burpee, Box jump, Pistol squat'],
   ['t', 'Forearm plank, Dead hang, L-sit, Freestanding handstand, Human flag'],
   ['d', 'Run, Cycle, Swim, Rowing machine, Walk, Hike'],

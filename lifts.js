@@ -8,13 +8,17 @@ const metric = { wr: s => e1rm(s), r: s => s.r, t: s => s.s, d: s => s.km };
 const unitOf = t => ({ wr: uW(), r: 'reps', t: 'sec', d: uD() })[t], shown = (t, v) => t === 'wr' ? wOut(v) : t === 'd' ? kmOut(v) : Math.round(v);
 const setText = (t, s) => ({ wr: () => `${wOut(s.w)} ${uW()} × ${s.r}`, r: () => s.r + ' reps', t: () => s.s + ' sec', d: () => `${kmOut(s.km)} ${uD()}${s.min ? ' in ' + s.min + ' min' : ''}` })[t]();
 
+// Long sets, such as carries, compare the weight itself. A one-rep max means nothing there.
+const farMove = name => EXERCISES.some(e => e.far && e.name.toLowerCase() === name.toLowerCase());
+const scoreOf = (name, type) => type === 'wr' && farMove(name) ? s => s.w : metric[type];
+
 // One series per exercise: the best set of each day, from the lift log and from daily quests together.
 function strengthHistory() {
   const out = {}, add = (name, type, day, v) => { const k = slug(name) + '|' + type, o = out[k] ||= { k, name, type, by: {} }; if (v > 0) o.by[day] = Math.max(o.by[day] || 0, v); };
   for (const day in H.days) {
     const r = H.days[day];
-    for (const l of Object.values(r.l)) for (const s of l.sets) add(l.name, l.type, day, metric[l.type](s));
-    for (const id in r.q) if (EX[id].load) { if (r.q[id].w) add(EX[id].name, 'wr', day, e1rm({ w: r.q[id].w, r: r.q[id].target })); } else if (EX[id].unit !== 'min') add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
+    for (const l of Object.values(r.l)) for (const s of l.sets) add(l.name, l.type, day, scoreOf(l.name, l.type)(s));
+    for (const id in r.q) if (EX[id].load) { if (r.q[id].w) add(EX[id].name, 'wr', day, EX[id].far ? r.q[id].w : e1rm({ w: r.q[id].w, r: r.q[id].target })); } else if (EX[id].unit !== 'min') add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
   }
   return Object.values(out).map(o => ({ ...o, pts: Object.keys(o.by).sort().map(d => ({ d, v: o.by[d] })) })).filter(o => o.pts.length);
 }
@@ -40,7 +44,7 @@ function comparison() {
     <p style="margin:12px 0">${both.length ? `${up} up, ${both.length - up - down} about the same, ${down} down.` : 'Not enough history for this comparison yet.'} <span class="soft">${{ week: 'Last 7 days against the 7 before.', month: 'Last 30 days against the 30 before.', year: 'Last 30 days against the same time last year, or your first 30 days if you started since.' }[span]}</span></p>
     <table><thead><tr><th>Exercise<th>Then<th>Now<th>Change</thead><tbody>${rows.map(({ o, c }) => `<tr><td>${esc(o.name)}<td>${cell(o, c.then)}<td>${cell(o, c.now)}<td><b>${c.pct == null ? '' : (c.pct > 2 ? '▲ ' : c.pct < -2 ? '▼ ' : '') + (c.pct > 0 ? '+' : '') + c.pct.toFixed(0) + '%'}</b>`).join('')}</tbody></table>
     <details><summary>How this is measured</summary><p style="max-width:65ch">Each number is your best single set in the window. For weighted lifts, weight and reps are combined into an estimated one-rep max: weight × (1 + reps ÷ 30). For example, 60 × 10 gives 80. It is a rough estimate, and gets rougher above about 10 reps. Changes within 2% count as the same. A window with more sessions gives you more chances at a high best, so compare the session counts too. Quest numbers are the reps or seconds you confirmed.</p></details></section>
-  <section class="band"><h2>One exercise over time</h2><label style="display:block;max-width:420px;margin-top:10px">Exercise<select id="liftpick">${hist.slice().sort((a, b) => a.name.localeCompare(b.name)).map(o => `<option value="${esc(o.k)}" ${o.k === chartKey ? 'selected' : ''}>${esc(o.name)}${o.type === 'wr' ? ' (est. one-rep max)' : ''}</option>`).join('')}</select></label><p class="read" id="read-lift" style="margin-top:12px"></p><svg class="chart" data-line="lift" role="img" aria-label="${esc(pick.name)} over time"></svg></section>`;
+  <section class="band"><h2>One exercise over time</h2><label style="display:block;max-width:420px;margin-top:10px">Exercise<select id="liftpick">${hist.slice().sort((a, b) => a.name.localeCompare(b.name)).map(o => `<option value="${esc(o.k)}" ${o.k === chartKey ? 'selected' : ''}>${esc(o.name)}${o.type !== 'wr' ? '' : farMove(o.name) ? ' (weight)' : ' (est. one-rep max)'}</option>`).join('')}</select></label><p class="read" id="read-lift" style="margin-top:12px"></p><svg class="chart" data-line="lift" role="img" aria-label="${esc(pick.name)} over time"></svg></section>`;
 }
 
 /* ---------- log a lift ---------- */
@@ -88,7 +92,7 @@ function saveLift() {
   }
   if (!sets.length) return toast('Add at least one set');
   const old = H.days[L.day]?.l[id], before = strengthHistory().find(o => o.k === id + '|' + L.type), top = before ? Math.max(...before.pts.map(p => p.v)) : 0;
-  const best = Math.max(...sets.map(metric[L.type])), moved = L.from && (L.from.id !== id || L.from.day !== L.day), merged = old && (!L.from || moved) && old.type === L.type ? old.sets.concat(sets) : sets, { day, name, type } = L;
+  const best = Math.max(...sets.map(scoreOf(L.name, L.type))), moved = L.from && (L.from.id !== id || L.from.day !== L.day), merged = old && (!L.from || moved) && old.type === L.type ? old.sets.concat(sets) : sets, { day, name, type } = L;
   if (moved) Store.put(L.from.day, 'l:' + L.from.id, { gone: true });
   L = { ...blank(), day };
   const had = H.mastered; Store.put(day, 'l:' + id, { name, type, sets: merged });

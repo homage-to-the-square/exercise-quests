@@ -16,10 +16,11 @@ const typical = id => { const [n, m] = TREE[id][4]?.weeks || [], [a, b, c, d] = 
 function share(id) {
   if (mastered(id)) return 1; if (QUESTS[id] || TREE[id][4]?.min) return 0; if (passes(id)) return .9;
   const ex = exOf(id), kg = loadGoal(id), since = Store.get('profile', 'node:' + id)?.since || '', days = Object.keys(H.days).filter(d => d >= since);
-  if (TREE[id][4]?.w) {              // weights: from the last milestone, or half the target, up to the target, compared as one-rep maxes
+  if (TREE[id][4]?.w || TREE[id][4]?.race) {              // weights: from the last milestone, or half the target, up to the target, compared as one-rep maxes
     if (!kg) return 0;
-    const to = e1rm({ w: kg, r: TREE[id][0] }), before = path(id).filter(i => i !== id && exOf(i) === ex).pop(), from = before ? Math.min(to * .95, e1rm({ w: loadGoal(before), r: TREE[before][0] })) : to / 2;
-    const best = Math.max(from, ...days.flatMap(d => { const q = H.days[d].q[ex.id]; return [...(q?.w && q.feel && q.feel !== 'hard' ? [{ w: q.w, r: q.target }] : []), ...liftSets(ex, d)]; }).map(e1rm));
+    const best1 = ex.far ? x => x.w : e1rm;
+    const to = best1({ w: kg, r: TREE[id][0] }), before = path(id).filter(i => i !== id && exOf(i) === ex).pop(), from = before ? Math.min(to * .95, best1({ w: loadGoal(before), r: TREE[before][0] })) : to / 2;
+    const best = Math.max(from, ...days.flatMap(d => { const q = H.days[d].q[ex.id]; return [...(q?.w && q.feel && q.feel !== 'hard' ? [{ w: q.w, r: q.target }] : []), ...liftSets(ex, d)]; }).map(best1));
     return Math.min(.9, (best - from) / (to - from));
   }
   const from = ex.base[settings().level - 1], to = TREE[id][0];
@@ -31,7 +32,7 @@ function share(id) {
 function eta(id) {
   // At the gym, strength questlines share the weight places and the rest share what is left.
   const s = settings(), count = perDay(), gym = s.place === 'gym', kind = g => gym && treeOf(g) === 'strength', weights = Math.ceil(count / 2), slots = gym ? (kind(id) ? weights : count - weights) : count - (s.home.some(g => g !== 'mat') ? 1 : 0);
-  const home = Object.keys(QUESTS).filter(g => path(g).includes(id)), on = home.filter(goalOn);
+  const home = Object.keys(QUESTS).filter(g => path(g).includes(id) && (goalOn(g) || treeOf(g) === treeOf(id))), on = home.filter(goalOn);
   const same = Math.min(...(on.length ? on : home).map(g => s.goals.filter(x => x !== g && QUESTS[x]?.day === QUESTS[g].day && kind(x) === kind(g)).length + 1));
   const need = i => typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
   const work = path(id).filter(i => !mastered(i)).reduce((a, i) => a + need(i), 0);

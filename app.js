@@ -10,7 +10,7 @@ const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return
 const nice = (s, o = { weekday: 'long', month: 'short', day: 'numeric' }) => parse(s).toLocaleDateString(undefined, o);
 
 /* ---------- settings ---------- */
-const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'imperial', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, views: 2 };
+const DEFAULTS = { focus: 'balanced', minutes: 20, level: 1, avoid: [], rest: [0], units: 'imperial', kit: '#ff5a3c', sound: true, goals: [], place: 'home', home: ['mat'], gym: [], track: [], bw: null, race: 'men', views: 2 };
 // Each setting is its own entry, so two devices changing different settings never undo each other.
 let kept = null;   // read once per data change
 const settings = () => kept ||= Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, Store.get('profile', 'set:' + k)?.v ?? (k === 'home' ? [...v, ...(Store.get('profile', 'set:gear')?.v || [])] : v)]));   // set:gear is the older name of the home list
@@ -23,9 +23,9 @@ function setting(o) {
     Store.put('profile', 'set:sizes', { log: [...(again ? log.slice(0, -1) : log), { from, on: today(), bw: z.bw, units: z.units }] });
   }
   for (const k in o) {
-    if (k !== 'rest') { Store.put('profile', 'set:' + k, { v: o[k] }); continue; }
-    const log = Store.get('profile', 'set:rest')?.log || [{ from: '', v: DEFAULTS.rest }];      // remember when rest days changed, so old streaks stand
-    Store.put('profile', 'set:rest', { v: o.rest, log: [...log.filter(x => x.from !== today()), { from: today(), v: o.rest }] });
+    if (!['rest', 'race'].includes(k)) { Store.put('profile', 'set:' + k, { v: o[k] }); continue; }
+    const log = Store.get('profile', 'set:' + k)?.log || [{ from: '', v: DEFAULTS[k] }];      // remember when rest days or race weights changed, so old streaks and steps stand
+    Store.put('profile', 'set:' + k, { v: o[k], log: [...log.filter(x => x.from !== today()), { from: today(), v: o[k] }] });
   }
 }
 const FOCUS = { balanced: ['Balanced', 'strength flex cardio flex strength balance flex'], flex: ['Flexibility', 'flex strength flex balance flex cardio flex'], strength: ['Strength', 'strength flex strength cardio strength balance flex'], cardio: ['Cardio', 'cardio flex strength cardio balance flex cardio'] };
@@ -75,6 +75,9 @@ function longGoal(ex, day, grow) {
   if (off) return best * .6;
   const longs = logs.filter(x => x.q.target >= best * .85 || x.q.feel === 'hard' && x.q.target > best * .6 + .5), last = longs.map(x => x.d).sort().pop();
   if (last > shift(day, -7)) return best * .6;
+  // Runs and mixed sessions share the long days: at least three days between a long one of each.
+  const twin = { run: 'racemix', racemix: 'run' }[ex.id], near = twin ? Object.keys(H.days).filter(d => d > shift(day, -30) && d < day && H.days[d].q[twin] && !H.days[d].q[twin].light).map(d => [d, H.days[d].q[twin].target]) : [], top = Math.max(20, ...near.map(x => x[1] * .85));
+  if (near.some(([d, n]) => d > shift(day, -4) && n >= top)) return best * .6;
   const feel = H.days[last].q[ex.id].feel;
   return feel === 'hard' ? best * .9 : last < shift(day, -14) || !(grow || feel === 'easy') ? best : best * (best >= 90 ? Math.min(ex.grow, 1.1) : ex.grow);
 }
@@ -82,7 +85,8 @@ function target(ex, day, light) {
   const s = settings(), last = Object.keys(H.days).filter(d => d < day && H.days[d].q[ex.id]?.feel && !H.days[d].q[ex.id].light).sort().pop(), q = last && H.days[last].q[ex.id];
   const next = wanted(ex.id), cap = next && TREE[next[1]][0];
   let t = q ? q.target + ({ easy: ex.step * (cap ? 2 : 1), hard: QUESTS[ex.id]?.flat ? 0 : -ex.step }[q.feel] ?? (cap ? ex.step : 0)) : ex.base[s.level - 1];
-  if (cap && ex.load) t = cap; else if (q?.w) t = q.target;                     // with a weight logged, the weight moves instead of the reps
+  if (cap && ex.load) { if (!ex.far) t = cap; } else if (q?.w) t = q.target;    // with a weight logged, the weight moves instead of the reps. Long sets (far) build up to the target first
+  if (ex.far && last < shift(day, -28)) t = q.target * .6;                     // long loaded sets restart shorter and lighter after a month off
   if (ex.grow) t = longGoal(ex, day, cap) || t;
   t = Math.min(cap || ex.base[2] * 3, t) * (light ? .7 : 1);
   return Math.max(1, ex.unit === 'sec' && ex.step >= 5 ? Math.max(5, Math.round(t / 5) * 5) : Math.round(t));
@@ -101,9 +105,10 @@ function ranked(cat, day, salt = '') {
 }
 const isRest = day => { const log = Store.get('profile', 'set:rest')?.log; return (log ? log.filter(x => x.from <= day).pop().v : DEFAULTS.rest).includes(parse(day).getDay()); };
 const perDay = () => ({ 10: 3, 20: 5, 30: 7 })[settings().minutes];
+const RUNS = ['walkrun', 'run', 'racemix'];
 function makePlan(day, keep = [], salt = '') {
-  const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], room = () => ids.length < (isRest(day) ? 2 : count);
-  const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place)) { ids.push(id); return true; } };
+  const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], room = () => ids.length < (isRest(day) ? 2 : count), racing = s.goals.some(g => QUESTS[g]?.lead);   // with a race on, one run a day is enough
+  const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place) && !(racing && RUNS.includes(id) && ids.some(i => RUNS.includes(i)))) { ids.push(id); return true; } };
   if (!isRest(day)) {
     const n = Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5), turn = n >> 1;
     // A questline started today joins today, and goes first, even if it is not its usual day.
@@ -113,8 +118,10 @@ function makePlan(day, keep = [], salt = '') {
     const moves = todays.map(g => questMoves(g, turn, place, todays.length)), served = new Set();
     // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
     if (place === 'gym') {
-      const lifts = Math.ceil(count / 2), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
+      const race = todays.some(g => QUESTS[g].lead), lifts = Math.ceil(count / 2) - (race ? 1 : 0), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
       todays.forEach((g, i) => { if (treeOf(g) === 'strength') { served.add(moves[i]); if (!full()) moves[i].some(add); } });
+      // A race questline fills the weight places with its own steps, and gives up one of them so its run and a machine both fit.
+      todays.forEach((g, i) => { if (QUESTS[g].lead) { const own = questSteps(g).filter(id => moves[i].includes(id) && EX[id].load); own.forEach((_, j) => { if (!full()) add(own[(j + turn) % own.length]); }); } });
       for (const p of [...order.filter(p => !ids.some(i => EX[i].pat === p)), ...order]) if (!full()) ranked(p, day, salt).some(e => add(e.id));
     }
     // A home day saves one quest for something you own besides the mat, and those things take turns.
@@ -125,6 +132,7 @@ function makePlan(day, keep = [], salt = '') {
     const rest = moves.filter(m => !served.has(m));
     for (const m of rest) m.some(add);
     for (const m of rest) if (count - ids.length > (count > 3 ? 1 : 0)) m.some(add);
+    todays.forEach((g, i) => { if (QUESTS[g].lead && count - ids.length > 1) moves[i].some(add); });   // a race has many parts, so it may take a third quest
   }
   const have = ids.map(i => EX[i].cat), cats = (isRest(day) ? 'flex flex' : FOCUS[s.focus][1]).split(' ');
   const wanted = cats.filter(c => { const i = have.indexOf(c); if (i < 0) return true; have.splice(i, 1); });
@@ -148,6 +156,7 @@ const session = (ex, n) => seconds(ex, n) + (ex.sets - 1) * (ex.rest || 25) + (e
 function weightGoal(ex, day) {
   const logs = Object.keys(H.days).filter(d => { const q = H.days[d].q[ex.id]; return d < day && q?.w && q.feel && !q.light; }).sort().slice(-2).map(d => H.days[d].q[ex.id]), q = logs.pop();
   if (!q) return null;
+  if (ex.far && !Object.keys(H.days).some(d => d < day && d >= shift(day, -28) && H.days[d].q[ex.id]?.w)) return Math.max(ex.inc, q.w * .75);
   const inc = imperial() ? ex.inc * 2 / 2.2046226 : ex.inc, next = wanted(ex.id), full = x => !next || x?.target >= TREE[next[1]][0];
   return Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
 }
@@ -301,9 +310,10 @@ const howMany = (ex, n, kg) => { const r = ex.rest || 25; return `Do ${inWords(e
 function drawPlayer(full) {
   const { ex, n, round, phase } = P, R = rounds(ex), timed = ex.unit !== 'reps', side = ex.side ? (round % 2 ? ', right side' : ', left side') : '', set = `et ${Math.min(ex.side ? (round >> 1) + 1 : round + 1, ex.sets)} of ${ex.sets}${side}`, nd = Math.abs(ex.step);
   const secs = ex.unit === 'min' ? n * 60 : n;
+  const hint = P.kg ? withW(ex, P.kg) : `. ${ex.pick || 'Pick a weight you could lift about 12 times'}`;
   const label = 'S' + set, done = H.days[P.day]?.q[ex.id];
   const body = {
-    ready: `<p>${label}</p><div class="count">${timed ? clock(secs) : n}</div><p>${timed ? (secs >= 60 ? 'minutes' : 'seconds') : ex.load ? `reps${P.kg ? withW(ex, P.kg) : '. Pick a weight you could lift about 12 times'}` : 'reps, at your own pace'}</p>${round ? '' : `<div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>`}<button class="go big" data-p="${timed ? 'start' : 'setdone'}">${timed ? 'Start timer' : 'Set done'}</button>`,
+    ready: `<p>${label}</p><div class="count">${timed ? clock(secs) : n}</div><p>${timed ? (secs >= 60 ? 'minutes' : 'seconds') + (ex.load ? hint : '') : ex.load ? `reps${hint}` : 'reps, at your own pace'}</p>${round ? '' : `<div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>`}<button class="go big" data-p="${timed ? 'start' : 'setdone'}">${timed ? 'Start timer' : 'Set done'}</button>`,
     lead: `<p>${label}</p><div class="count" data-count></div><p>Get into position</p><button data-p="stop">Cancel</button>`,
     work: `<p>${label}</p><div class="count" data-count></div><p>Keep breathing</p><div class="row"><button data-p="pause">${P.left ? 'Resume' : 'Pause'}</button><button data-p="setdone">Finish set</button></div>`,
     rest: `<p>Up next: s${set}</p><div class="count" data-count></div><p>${ex.side && round % 2 ? 'Change sides' : 'Rest'}</p><button class="go" data-p="skip">Skip rest</button>`,
@@ -429,7 +439,8 @@ app.addEventListener('input', e => {
   if (e.target.dataset.k) L.touched = true, L.sets[e.target.dataset.i][e.target.dataset.k] = e.target.value; if (e.target.id === 'search') { query = e.target.value; $('#list').innerHTML = guideList(); } });
 app.addEventListener('change', e => {
   const t = e.target;
-  if (t.name === 'tab') { tab = t.value; sel = 'start'; view = null; render(); }
+  if (t.name === 'race') { setting({ race: t.value }); render(); }
+  else if (t.name === 'tab') { tab = t.value; sel = 'start'; view = null; render(); }
   else if (t.id === 'bw') { if (!t.checkValidity()) return toast('Please enter a valid body weight'); setting({ bw: t.value === '' ? null : imperial() ? +t.value / 2.2046226 : +t.value }); refresh(); }
   else if (t.name === 'place') {
     const day = cur;

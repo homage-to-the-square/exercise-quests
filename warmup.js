@@ -25,7 +25,7 @@ const DRILLS = Object.fromEntries([
 
 // [exercises, how much they need it, drills, what to do in the exercise itself]. Rank 0 needs no separate warm-up.
 const WARM = {}; for (const [ids, rank, drills, cue] of [
-  ['walk treadmill bike rower', 0, '', 'Take the first two minutes easy. They count toward your time.'],
+  ['walk treadmill bike rower ski', 0, '', 'Take the first two minutes easy. They count toward your time.'],
   ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog blockbridge blockfold wristprep halfsplit heelpress leglift couch kneepress frog cossack straddle pancake halfstraddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
   ['squat lunge stepup inclinepush calf bridge superman deadbug birddog bandrow pullapart', 0, '', 'Make the first three reps slow and small.'],
   ['wallsit plank sideplank hollow', 0, '', 'Start the first hold in an easier position.'],
@@ -41,6 +41,8 @@ const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['jacks highknees', 2, 'brisk calfwarm', 'Do the first set at half speed.'],
   ['boxing', 2, 'brisk armcircles', 'Throw slow, light punches in the first set.'],
   ['climbers', 2, 'brisk scappush', 'Step slowly for the first 10 seconds.'],
+  ['racemix', 5, 'easywalk legswings easysquat', 'Do two or three easy reps of each station you plan to use.'], ['broadburpee', 5, 'brisk scappush easysquat', 'Then do 2 slow reps, stepping instead of jumping.'],
+  ['carry', 3, 'brisk hiphinge', ''], ['loadlunge squatpress', 5, 'brisk easysquat anklerocks', ''],
   ['walkrun run', 4, 'easywalk legswings', 'Make the first running minutes your slowest.'],
   ['rope', 4, 'brisk calfwarm anklerocks', 'Keep the first set slow and low.'], ['ropelong', 4, 'brisk calfwarm anklerocks', ''],
   ['gobletsquat backsquat legpress', 5, 'brisk easysquat', ''], ['deadlift rdl', 5, 'brisk hiphinge', ''], ['hipthrust', 5, 'brisk bridgewarm', ''],
@@ -71,6 +73,7 @@ const minutes = ds => Math.max(1, Math.round(ds.reduce((a, d) => a + DRILLS[d].s
 // Lighter practice sets before a heavy one, in weights that exist.
 function lightSets(ex, kg) {
   if (!ex.load || !WARM[ex.id].rank) return '';
+  if (ex.unit === 'sec') return `Then carry ${kg ? `${showW(roundLoad(ex, kg / 2))} ${uW()} in each hand` : 'about half the weight you plan to use'} for 20 seconds.`;
   const two = ['backsquat', 'deadlift', 'bench'].includes(ex.id), bar = emptyBar(ex);
   if (!kg) return `Then do 8 easy reps at about half the weight you plan to use${two ? ', and 4 at about three quarters' : ''}.`;
   if (bar && kg <= bar + .05) return 'The empty bar is today\'s weight, so go straight in after that.';
