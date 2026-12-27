@@ -95,8 +95,8 @@ function saveLift() {
   const best = Math.max(...sets.map(scoreOf(L.name, L.type))), moved = L.from && (L.from.id !== id || L.from.day !== L.day), merged = old && (!L.from || moved) && old.type === L.type ? old.sets.concat(sets) : sets, { day, name, type } = L;
   if (moved) Store.put(L.from.day, 'l:' + L.from.id, { gone: true });
   L = { ...blank(), day };
-  const had = H.mastered; Store.put(day, 'l:' + id, { name, type, sets: merged });
-  if (cheer(had, EXERCISES.find(e => [e.name, TIMED[e.id]].some(n => n?.toLowerCase() === name.toLowerCase())))) return;
+  const had = H.mastered, level = H.level; Store.put(day, 'l:' + id, { name, type, sets: merged });
+  if (cheer(had, EXERCISES.find(e => [e.name, TIMED[e.id]].some(n => n?.toLowerCase() === name.toLowerCase())), level)) return;
   if (top && best > top * 1.0001) { party(); toast('New personal best!'); } else toast('Saved');
 }
 const goodSets = d => !d.gone && TYPES[d.type] && Array.isArray(d.sets) && d.sets.length;
