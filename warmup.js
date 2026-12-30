@@ -26,7 +26,7 @@ const DRILLS = Object.fromEntries([
 // [exercises, how much they need it, drills, what to do in the exercise itself]. Rank 0 needs no separate warm-up.
 const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['walk treadmill bike rower ski', 0, '', 'Take the first two minutes easy. They count toward your time.'],
-  ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog blockbridge blockfold wristprep halfsplit heelpress leglift couch kneepress frog cossack straddle pancake halfstraddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
+  ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog walldog blockbridge blockfold wristprep halfsplit heelpress leglift couch kneepress frog cossack straddle pancake halfstraddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
   ['squat lunge stepup inclinepush calf bridge superman deadbug birddog bandrow pullapart', 0, '', 'Make the first three reps slow and small.'],
   ['wallsit plank sideplank hollow', 0, '', 'Start the first hold in an easier position.'],
   ['oneleg march hinge', 0, '', 'Stay near a wall for the first set.'],
@@ -42,6 +42,9 @@ const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['boxing', 2, 'brisk armcircles', 'Throw slow, light punches in the first set.'],
   ['climbers', 2, 'brisk scappush', 'Step slowly for the first 10 seconds.'],
   ['racemix', 5, 'easywalk legswings easysquat', 'Do two or three easy reps of each station you plan to use.'], ['broadburpee', 5, 'brisk scappush easysquat', 'Then do 2 slow reps, stepping instead of jumping.'],
+  ['fastsquat stick', 4, 'brisk easysquat anklerocks', 'Do the first two reps at half speed.'], ['pogo aswitch', 5, 'brisk calfwarm anklerocks', 'Start with 10 small bounces that barely leave the floor.'],
+  ['squatjump broadjump skater splitjump onehop tuckjump', 6, 'brisk legswings easysquat calfwarm anklerocks', 'Then do 2 easy reps at half effort. If your knees, shins or Achilles are sore, skip the jumps today.'],
+  ['fastpush pushoff', 5, 'brisk armcircles scappush easypush', 'Then do 2 easy reps at half speed.'],
   ['carry', 3, 'brisk hiphinge', ''], ['loadlunge squatpress', 5, 'brisk easysquat anklerocks', ''],
   ['walkrun run', 4, 'easywalk legswings', 'Make the first running minutes your slowest.'],
   ['rope', 4, 'brisk calfwarm anklerocks', 'Keep the first set slow and low.'], ['ropelong', 4, 'brisk calfwarm anklerocks', ''],
@@ -64,7 +67,7 @@ const WARM = {}; for (const [ids, rank, drills, cue] of [
 
 // The drills for some exercises: hardest first, no repeats, at most six, without anything you avoid or lack.
 function drillsFor(ids, place, quests = []) {
-  const skip = d => !safe(DRILLS[d]) || lacks(DRILLS[d], place).length || d === 'wristwarm' && quests.includes('wristprep') || ['brisk', 'easywalk'].includes(d) && quests.some(i => ['walk', 'treadmill', 'bike'].includes(i));
+  const skip = d => !safe(DRILLS[d]) || denied(DRILLS[d].from) || lacks(DRILLS[d], place).length || d === 'wristwarm' && quests.includes('wristprep') || ['brisk', 'easywalk'].includes(d) && quests.some(i => ['walk', 'treadmill', 'bike'].includes(i));
   const all = [...new Set([...ids].sort((a, b) => WARM[b].rank - WARM[a].rank).flatMap(i => WARM[i].drills))].filter(d => !skip(d)), walks = all.includes('easywalk');
   const pick = all.filter(d => !(walks && d === 'brisk')).slice(0, 6), order = Object.keys(DRILLS);
   return pick.sort((a, b) => order.indexOf(a) - order.indexOf(b));

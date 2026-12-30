@@ -21,30 +21,42 @@ const QUESTS = {
 };
 // How many steps deep a node sits, counting the longest way to it. An exercise counts from the first place it appears.
 const deep = {}, depth = id => deep[id] ??= 1 + Math.max(0, ...TREE[id][3].map(depth));
-let exDeep; const exDepth = ex => (exDeep ||= Object.keys(TREE).reduce((m, id) => { const e = exOf(id).id; m[e] = Math.min(m[e] || 99, depth(id)); return m; }, {}))[ex] || 1;
+let exDeep; const exDepth = ex => (exDeep ||= Object.keys(TREE).reduce((m, id) => { const e = rawEx(id).id; m[e] = Math.min(m[e] || 99, depth(id)); return m; }, {}))[ex] || 1;
 const goalOn = g => settings().goals.includes(g);
-const exOf = id => EX[TREE[id][4]?.ex || id], treeOf = id => TREE[id][4]?.tree || 'cal';
-const mastered = id => H.mastered.has(id), open = id => TREE[id][3].every(mastered);
+const treeOf = id => TREE[id][4]?.tree || 'cal', rawEx = id => EX[TREE[id][4]?.ex || id];
+// A step can be trained with a substitute (see subs.js), except the big skills themselves and steps with a weight or a run to reach.
+const canSub = id => !QUESTS[id] && ['cal', 'yoga', 'power'].includes(treeOf(id)), standIn = id => canSub(id) && subOf(rawEx(id).id);
+const exOf = id => EX[standIn(id)] || rawEx(id);
+// What to show for a step: a mastered one keeps its own name.
+const shownEx = id => mastered(id) ? rawEx(id) : exOf(id);
+// What a step asks for per set. A substitute asks for the same share of its own usual range.
+const subGoal = (id, ex) => { const n = TREE[id][0] * ex.base[2] / rawEx(id).base[2]; return Math.max(1, ex.unit === 'sec' ? Math.max(5, Math.round(n / 5) * 5) : Math.min(ex.top || 99, Math.round(n))); }, goalN = id => standIn(id) ? subGoal(id, exOf(id)) : TREE[id][0];
+// A step whose move you skip without a substitute is left out, and what comes after it stays open.
+const dropped = id => denied(rawEx(id).id) && !standIn(id);
+const mastered = id => H.mastered.has(id), cleared = id => mastered(id) || dropped(id) && open(id), open = id => TREE[id][3].every(cleared);
+const firstUp = id => [...new Set(TREE[id][3].filter(i => !cleared(i)).flatMap(i => dropped(i) ? firstUp(i) : i))];   // what to do first for a locked step
 // Everything a big skill builds on, in learning order, ending with the skill itself.
 const path = g => { const out = [], visit = id => { if (out.includes(id)) return; TREE[id][3].forEach(visit); out.push(id); }; visit(g); return out; };
-const nextUp = g => path(g).filter(id => !mastered(id) && open(id));
+const nextUp = g => path(g).filter(id => !mastered(id) && !dropped(id) && open(id));
 // The milestone an exercise is working toward: [questline, node], from the questlines that are on.
 // When questlines share an exercise without weights, the one asking for the most leads, so none of them stalls.
 function wanted(ex) {
   const all = []; for (const g in QUESTS) if (goalOn(g)) { const id = path(g).find(i => !mastered(i) && exOf(i).id === ex); if (id && !(QUESTS[id]?.lead && !open(id))) all.push([g, id]); }
-  return all[0] && !EX[ex].load ? all.reduce((a, b) => TREE[b[1]][0] > TREE[a[1]][0] ? b : a) : all[0];
+  return all[0] && !EX[ex].load ? all.reduce((a, b) => goalN(b[1]) > goalN(a[1]) ? b : a) : all[0];
 }
 const wantedBy = ex => wanted(ex)?.[0];
 const goalTag = id => { const g = wantedBy(id); return g && `${QUESTS[g].name} questline`; };
 // A day counts when the target was met: as a quest that did not feel too hard, or, for weights, in enough sets on the Lifts page.
-function passes(id) {
-  const since = Store.get('profile', 'node:' + id)?.since || '', ex = exOf(id), reps = TREE[id][0], heavy = TREE[id][4]?.w || TREE[id][4]?.race, now = heavy && loadGoal(id), log = TREE[id][4]?.w && Store.get('profile', 'set:sizes')?.log || [];
+// own: leave out work done with a substitute.
+function passes(id, own) {
+  const since = Store.get('profile', 'node:' + id)?.since || '', ex = rawEx(id), reps = TREE[id][0], heavy = TREE[id][4]?.w || TREE[id][4]?.race, now = heavy && loadGoal(id), log = TREE[id][4]?.w && Store.get('profile', 'set:sizes')?.log || [];
   if (TREE[id][4]?.km) return Object.keys(H.days).filter(d => d >= since && covers(id, d)).length;
   // A weight counts if it met the target of that day or today's target.
+  const swaps = canSub(id) && !own ? Object.entries(settings().nope[ex.id]?.subs || {}).filter(([s]) => EX[s]) : [];
   const goalOf = d => {
     if (TREE[id][4].race) return Math.min(now, ...['imperial', 'metric'].map(units => loadGoal(id, { units, race: raceOn(d) })));   // a change of units or race never takes a step away
     const z = log.filter(x => x.from <= d).pop(); return Math.min(now || Infinity, z ? loadGoal(id, z) : Infinity); };
-  return Object.keys(H.days).filter(d => { if (d < since) return false; const q = H.days[d].q[ex.id]; const kg = heavy && goalOf(d), enough = w => !heavy || w >= kg - .05; return q?.feel && q.feel !== 'hard' && q.target >= reps && enough(q.w) || heavy && liftSets(ex, d).filter(x => x.r >= reps && enough(x.w)).length >= ex.sets; }).length;
+  return Object.keys(H.days).filter(d => { if (d < since) return false; if (swaps.some(([s, spans]) => { const q = H.days[d].q[s]; return spans.some(([a, b]) => d >= a && (!b || d <= b)) && q?.feel && q.feel !== 'hard' && q.target >= subGoal(id, EX[s]); })) return true; const q = H.days[d].q[ex.id]; const kg = heavy && goalOf(d), enough = w => !heavy || w >= kg - .05; return q?.feel && q.feel !== 'hard' && q.target >= reps && enough(q.w) || heavy && liftSets(ex, d).filter(x => x.r >= reps && enough(x.w)).length >= ex.sets; }).length;
 }
 const liftSets = (ex, d) => Object.values(H.days[d].l).filter(l => l.type === 'wr' && l.name.toLowerCase() === ex.name.toLowerCase()).flatMap(l => l.sets);
 
@@ -52,11 +64,11 @@ const once = id => QUESTS[id] || TREE[id][4]?.km;
 // Mastery comes from your history, or from marking a move yourself. A mastered move implies the ones before it.
 function indexTree() {
   H.mastered = new Set(); H.earned = Object.keys(TREE).filter(id => !QUESTS[id]?.lead && passes(id) >= (once(id) ? 1 : 2));
-  const mark = Object.fromEntries(Object.keys(TREE).map(id => [id, Store.get('profile', 'node:' + id)?.done])), memo = {};
-  const has = id => memo[id] ??= mark[id] || H.earned.includes(id) || (mark[id] !== false && (KIDS[id] || []).some(has)) || false;
-  for (const id in TREE) if (has(id)) H.mastered.add(id);
+  const mark = Object.fromEntries(Object.keys(TREE).map(id => [id, Store.get('profile', 'node:' + id)?.done])), memo = {}, own = new Set(H.earned.filter(id => !Object.keys(settings().nope[rawEx(id).id]?.subs || {}).length || passes(id, true) >= (once(id) ? 1 : 2)));
+  const has = id => memo[id] ??= mark[id] || own.has(id) || (mark[id] !== false && (KIDS[id] || []).some(has)) || false;
+  for (const id in TREE) if (has(id) || H.earned.includes(id)) H.mastered.add(id);   // a step done with a substitute counts for itself only
   // Being ready for a race takes every part of it, so long mixed sessions alone never finish the questline.
-  for (const g in QUESTS) if (QUESTS[g].lead && open(g) && passes(g)) { H.earned.push(g); H.mastered.add(g); }
+  for (const g in QUESTS) if (QUESTS[g].lead && TREE[g][3].every(mastered) && passes(g)) { H.earned.push(g); H.mastered.add(g); }
 }
 // The race weights that applied on a day.
 const raceOn = day => { const log = Store.get('profile', 'set:race')?.log; return log ? log.filter(x => x.from <= day).pop().v : settings().race; };
@@ -77,19 +89,27 @@ function questMoves(g, turn, place, lines) {
   return [...head, ...steps, ...keep].map(exOf).filter(ex => allowed(ex, place)).map(ex => ex.id);
 }
 
+// Power moves for a day: what is open now, then mastered ones, taking turns by session. Legs and arms both get a turn, because the list is spun whole.
+function powerMoves(g, day, place, each) {
+  const done = Object.keys(H.days).filter(d => d < day && Object.keys(H.days[d].q).some(isPower)).length, spin = (l, by) => l.map((_, i) => l[(i + by) % l.length]), ids = l => [...new Set(l.map(i => exOf(i).id))].filter(id => allowed(EX[id], place));
+  const now = ids(nextUp(g)), old = ids(path(g).filter(mastered).reverse()).filter(id => !now.includes(id));
+  return [...spin(now, done * each), ...spin(old, done * (now.length ? 1 : each))];
+}
+
 // A distance step: the whole distance in one go, at the target pace or faster. Half a percent of slack covers rounded miles.
 const covers = (id, d) => { const { ex, km, min } = TREE[id][4]; return Object.values(H.days[d].l).some(l => l.type === 'd' && [TIMED[ex], EX[ex].name].includes(l.name) && l.sets.some(s => s.km >= km * .995 && (!min || s.min > 0 && s.min * km / s.km <= min * 1.005))); };
 
 const Z = 1.2;
 let tab = 'cal', sel = 'start', zoom = innerWidth < 700 ? .7 : .85, view = null;
 const limit = m => m < 60 ? m % 1 ? `${Math.floor(m)}:${String(Math.round(m % 1 * 60)).padStart(2, '0')} min (log it as ${m})` : m + ' min' : `${Math.floor(m / 60)} h ${m % 60 ? m % 60 + ' min' : ''}`.trim();
-const fmtN = id => TREE[id][4]?.km ? `${TREE[id][4].km} km${imperial() ? ` (${(TREE[id][4].km / 1.609344).toFixed(1)} miles)` : ''} in one go${TREE[id][4].min ? `, in ${limit(TREE[id][4].min)} or less` : ', at any pace'}` : fmt(exOf(id), TREE[id][0]) + (TREE[id][4]?.w || TREE[id][4]?.race ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w}× your body weight` : '');
+const fmtN = id => TREE[id][4]?.km ? `${TREE[id][4].km} km${imperial() ? ` (${(TREE[id][4].km / 1.609344).toFixed(1)} miles)` : ''} in one go${TREE[id][4].min ? `, in ${limit(TREE[id][4].min)} or less` : ', at any pace'}` : fmt(exOf(id), goalN(id)) + (TREE[id][4]?.w || TREE[id][4]?.race ? loadGoal(id) ? ` at ${showW(loadGoal(id))} ${uW()}${exOf(id).hold === 'each' ? ' per dumbbell' : ''}` : ` at ${TREE[id][4].w}× your body weight` : '');
 const unsized = id => path(id).some(i => TREE[i][4]?.w && !loadGoal(i));
-const stateOf = id => mastered(id) ? 'Mastered' : open(id) ? 'Open' : 'Locked';
+const stateOf = id => mastered(id) ? 'Mastered' : dropped(id) ? 'Skipped' : open(id) ? 'Open' : 'Locked';
 const ABOUT = {
   cal: 'Handstands and splits usually take months. A muscle-up, front lever or flag often takes a year or more. Shoulders, elbows and wrists adapt more slowly than muscles, so the app alternates hard skills between days. The targets are rules of thumb, not medical or coaching standards.',
   strength: 'The weights are milestones, not something to try on day one. Start light, stop with a rep or two in reserve, and add weight in small steps. Sets you save on the Lifts page under the same exercise name count too. Get advice first if you have back, hip, knee or shoulder pain, or if you are pregnant or recently gave birth. The targets are rules of thumb, not coaching standards.',
   yoga: 'Yoga helps flexibility and balance, and research finds that it eases long-lasting lower back pain a little. It does not replace strength or cardio training. Never push into sharp or pinching pain, above all in a knee, wrist or the neck. Ask a doctor first if you have glaucoma, very high blood pressure or fragile bones, or if you are pregnant, because some of these poses put your head low or could make you fall. Want something calmer? Pick only the pigeon and tree questlines, and stay with the lying figure four if your knees are sensitive.',
+  power: 'Power is strength at speed. It tends to fade earlier or faster than strength as you get older, so it is worth a few minutes of its own. Small studies suggest that keeping it takes less work than building it, but nobody has tested the smallest dose over many years, so the amounts here are a judgment. Jump on a firm, grippy floor in shoes, land quietly, and stop the set when you slow down or your landings get loud. Ask a doctor or physio before you start if you have fragile bones, a recent injury or operation, sore knees or Achilles tendons, or poor balance, or if you are pregnant or recently gave birth. If you leak or feel heaviness when you jump, stop and see a pelvic health physio. To train without impact, tick "No jumping" in Setup. You keep the fast squat and the fast incline push-up.',
   events: 'A Hyrox is eight 1 km runs with a station after each: 1,000 m ski machine, 50 m sled push, 50 m sled pull, 80 m burpee broad jumps, 1,000 m row, 200 m farmers carry, 100 m lunges with a sandbag and 100 wall balls. Anyone aged 16 or over can enter. Weights can change each season, so check the official rulebook before you sign up. In a small study of recreational racers, running took more than half the time, so running leads this questline. Add reps slowly. Sudden big jumps in squats or lunges can badly damage muscle, and severe muscle pain with swelling or dark urine is an emergency. Get medical advice before you start if you have a heart condition, chest pain, fainting or an injury.',
   cardio: 'Adults are advised to get 150 to 300 minutes of moderate activity a week, or 75 to 150 minutes of vigorous activity, and any amount helps. See a doctor first if you have heart disease, diabetes or kidney disease, or if you get chest pain, dizziness, fainting or unusual breathlessness. Stop and get emergency help for chest pain, fainting or severe breathlessness during exercise.',
 };
@@ -99,23 +119,23 @@ function viewTree() {
   const T = TREES[tab], also = T.also || {}, mine = [...Object.keys(TREE).filter(id => treeOf(id) === tab), ...Object.keys(also)], quests = Object.entries(QUESTS).filter(([g, q]) => treeOf(g) === tab && (!q.after || goalOn(g) || mastered(q.after)));
   const onPath = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), at = id => also[id] || (TREE[id] ? TREE[id].slice(1, 3) : T.hub), [W, Ht] = T.size, s = settings();
   const edges = mine.flatMap(id => (from => from.length ? from : ['start'])(TREE[id][3].filter(p => mine.includes(p))).map(p => { const [a, b] = at(p), [c, d] = at(id); return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" class="${mastered(id) ? 'got' : onPath.has(id) ? 'want' : ''}"/>`; }));
-  const nodes = mine.map(id => `<button id="node-${id}" class="node ${stateOf(id).toLowerCase()} ${QUESTS[id] ? 'key' : ''} ${onPath.has(id) ? 'want' : ''}" data-node="${id}" aria-pressed="${sel === id}" aria-label="${esc(nodeName(id))}, ${stateOf(id)}" style="left:${at(id)[0] * Z}px;top:${at(id)[1] * Z}px">${figure(exOf(id), .95)}<span>${nodeName(id)}</span></button>`);
+  const nodes = mine.map(id => `<button id="node-${id}" class="node ${stateOf(id).toLowerCase()} ${QUESTS[id] ? 'key' : ''} ${onPath.has(id) ? 'want' : ''}" data-node="${id}" aria-pressed="${sel === id}" aria-label="${esc(nodeName(id))}, ${stateOf(id)}" style="left:${at(id)[0] * Z}px;top:${at(id)[1] * Z}px">${figure(shownEx(id), .95)}<span>${nodeName(id)}</span></button>`);
   return `<section class="treepage"><div class="band treehead"><h1>Skill tree</h1><span class="row"><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></span></div>
     <div class="band treetabs">${picks('tab', Object.entries(TREES).map(([k, v]) => [k, v.name]), tab)}${tab === 'strength' ? sizing(s) : tab === 'events' ? racing(s) : ''}</div>
     <div class="treewrap"><div class="tree" id="treemap" tabindex="0" role="group" aria-label="Skill tree map. Scroll to explore."><div style="zoom:${zoom};width:${W * Z}px;height:${Ht * Z}px"><svg viewBox="0 0 ${W} ${Ht}" aria-hidden="true">${edges.join('')}<circle cx="${T.hub[0]}" cy="${T.hub[1]}" r="24"/></svg><b class="hub" style="left:${T.hub[0] * Z}px;top:${T.hub[1] * Z}px">Start</b>${nodes.join('')}</div></div>
     <div class="panel" id="panel">${panel()}</div></div></section>
-  <section class="band"><h2>Questlines</h2><p style="margin:8px 0 14px;max-width:65ch">Start one and its open moves become your daily quests. Hit a move's target and rate it on two days to master it and open the next.</p><ul class="lines">${quests.map(([g, q]) => { const p = path(g), n = p.filter(mastered).length; return `<li class="${goalOn(g) ? 'on' : ''}"><button class="open" data-node="${g}" data-jump="1"><h3>${q.name}</h3><small>${n} of ${p.length} moves mastered${mastered(g) ? '' : `<br>${etaText(g)}`}</small><span class="xp"><i style="width:${n / p.length * 100}%"></i></span></button><button data-goal="${g}" aria-label="${goalOn(g) ? 'Stop' : 'Start'} ${q.name} questline">${goalOn(g) ? 'Stop' : 'Start'}</button></li>`; }).join('')}</ul></section>
+  <section class="band"><h2>Questlines</h2><p style="margin:8px 0 14px;max-width:65ch">Start one and its open moves become your daily quests. Hit a move's target and rate it on two days to master it and open the next.</p><ul class="lines">${quests.map(([g, q]) => { const p = path(g).filter(i => !dropped(i) || mastered(i)), n = p.filter(mastered).length; return `<li class="${goalOn(g) ? 'on' : ''}"><button class="open" data-node="${g}" data-jump="1"><h3>${q.name}</h3><small>${n} of ${p.length} moves mastered${mastered(g) ? '' : `<br>${etaText(g)}`}</small><span class="xp"><i style="width:${n / p.length * 100}%"></i></span></button><button data-goal="${g}" aria-label="${goalOn(g) ? 'Stop' : 'Start'} ${q.name} questline">${goalOn(g) ? 'Stop' : 'Start'}</button></li>`; }).join('')}</ul></section>
   <section class="band"><h2>Before you train these</h2><p style="margin-top:8px;max-width:65ch">${ABOUT[tab]}</p><p style="margin-top:10px;max-width:65ch"><b>About the ETAs.</b> Each one is a rough midpoint, not a promise, and many people take much less or much more time. It starts from a typical time for your starting level, mostly based on coaching experience because few studies time these skills. It gets shorter as you master moves and get closer to your targets, and longer when more questlines share a day than there is room for. It assumes you do most of your quests.</p></section>`;
 }
 function panel() {
   if (!TREE[sel]) return '<h2>Pick a node</h2><p>The large nodes are the big skills. Tap one to see the questline that leads to it.</p>';
-  const ex = exOf(sel), q = QUESTS[sel], n = passes(sel), got = mastered(sel);
-  const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(exOf(i), 'home')))];
-  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : `Master it with ${fmtN(sel)}${once(sel) ? '' : ' on two days'}.${TREE[sel][4]?.km ? ` Log it on the Lifts page as "${TIMED[ex.id]}". Daily quests are your easy practice, up to ${TREE[sel][0]} min.` : ''}${n ? ' One day done.' : ''} Worth ${stepXP(sel)} XP${skillXP(sel) ? `, with a ${skillXP(sel)} XP big skill bonus` : ''}.`}${!got && !open(sel) ? ` First: ${TREE[sel][3].filter(i => !mastered(i)).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
+  const ex = shownEx(sel), q = QUESTS[sel], n = passes(sel), got = mastered(sel);
+  const need = [...new Set((q ? path(sel) : [sel]).flatMap(i => lacks(shownEx(i), 'home')))];
+  return `<h2>${nodeName(sel)}</h2><p>${stateOf(sel)}. ${got ? 'You have this one.' : dropped(sel) ? 'You chose to skip this move.' : `Master it with ${fmtN(sel)}${once(sel) ? '' : ' on two days'}.${TREE[sel][4]?.km ? ` Log it on the Lifts page as "${TIMED[ex.id]}". Daily quests are your easy practice, up to ${TREE[sel][0]} min.` : ''}${n ? ' One day done.' : ''} Worth ${stepXP(sel)} XP${skillXP(sel) ? `, with a ${skillXP(sel)} XP big skill bonus` : ''}.`}${!got && !dropped(sel) && !open(sel) ? ` First: ${firstUp(sel).map(i => (treeOf(i) === 'cal' ? nodeName(i).toLowerCase() : nodeName(i))).join(' and ')}.` : ''}</p>
     ${got ? '' : `<p><b>${etaText(sel, true)}</b></p>`}
     ${need.map(g => g === 'gym' ? '<p>This needs a gym.</p>' : `<p>To do this at home: ${GEAR[g].toLowerCase()}. <button class="plain" data-have="${g}">I have this at home</button>${gearAt('gym').includes(g) ? '' : ' Your gym list does not include it either.'}</p>`).join('')}
-    ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${nodeName(i)}${mastered(i) ? ' ✓' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
-    <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}${TREE[sel][4]?.km && !got ? `<button data-try="${ex.id}">Log a try</button>` : ''}<button data-open="${ex.id}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button></div>`;
+    ${q ? `<ol>${path(sel).map(i => `<li class="${mastered(i) ? 'got' : ''}">${nodeName(i)}${mastered(i) ? ' ✓' : dropped(i) ? ' (skipped)' : ''}</li>`).join('')}</ol>${q.note ? `<p>${q.note}</p>` : ''}` : ''}
+    <div class="row">${q ? `<button class="go" data-goal="${sel}">${goalOn(sel) ? 'Stop questline' : 'Start questline'}</button>` : ''}${TREE[sel][4]?.km && !got ? `<button data-try="${ex.id}">Log a try</button>` : ''}<button data-open="${ex.id}">Guide</button><button class="plain" data-mark="${sel}">${got ? 'Practise it again' : 'I can already do this'}</button>${QUESTS[sel] ? '' : denied(rawEx(sel).id) ? `<button class="plain" data-allow="${rawEx(sel).id}">Bring back ${rawEx(sel).name.toLowerCase()}</button>` : got ? '' : `<button class="plain" data-deny="${ex.id}">Not for me</button>`}</div>`;
 }
 function placeTree() {                 // keep the map where it was; centre it the first time
   const t = $('#treemap'); if (!t) return;

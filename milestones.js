@@ -1,9 +1,9 @@
-// The strength, cardio, yoga and events trees. One exercise can appear at several milestones, so each line is:
+// The strength, cardio, yoga, power and events trees. One exercise can appear at several milestones, so each line is:
 //   id, exercise, target per set, x, y, moves it builds on, typical weeks [new to this, already fit], then
 //   for weights: target as a share of body weight (dumbbells: for one dumbbell)      for cardio: a name,
 //   or { name, km, min } for a distance to cover in one go, within min minutes if given. Its target per set is then the easy session to practise with.
 // Load targets and weeks are judgment, checked against strength tables and beginner plans. Edit them freely.
-const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1185] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] },
+const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1185] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] }, power: { name: 'Power', hub: [110, 400], size: [940, 700] },
   // also: steps from the other trees that this one builds on, and where to draw them here
   events: { name: 'Events', hub: [117, 622], size: [728, 1144], also: { walk30: [105, 450], run1: [100, 287], run3: [218, 135], run10: [358, 110], run20: [484, 195], run5k: [616, 285], run60: [586, 429], row10: [214, 568], row20: [438, 544], row1: [326, 605], row2: [439, 652], rdl1: [287, 713], rdl2: [402, 760], legpress1: [389, 868], squat: [277, 923], lunge: [447, 1014] } } };
 for (const [id, ex, n, x, y, needs, weeks, w] of [
@@ -54,7 +54,15 @@ for (const [id, ex, n, x, y, needs, weeks, o] of [
   ['hyrox', 'racemix', 50, 570, 577, ['mix35', 'run60', 'carry2', 'lunge2', 'wall2', 'ski10', 'row20', 'legpress1', 'row2', 'rdl2'], [8, 6], ''],
 ]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'events', ...(typeof o === 'number' ? { race: o } : { name: o }) }];
 
+// Power: small sets of crisp reps. The targets stay put for good, because the point is to keep power, not to pile up jumps.
+for (const [id, n, x, y, needs, weeks] of [
+  ['fastsquat', 8, 235, 310, [], [2, 1]], ['stick', 5, 355, 230, ['fastsquat'], [2, 1]], ['pogo', 15, 440, 90, ['stick'], [4, 1]], ['squatjump', 5, 490, 260, ['stick'], [3, 1]],
+  ['skater', 10, 570, 165, ['squatjump'], [3, 1]], ['broadjump', 3, 640, 290, ['squatjump'], [2, 1]], ['splitjump', 8, 600, 420, ['squatjump'], [4, 2]], ['aswitch', 10, 575, 50, ['pogo'], [3, 1]], ['onehop', 5, 700, 110, ['aswitch', 'skater'], [4, 2]],
+  ['fastpush', 8, 240, 500, [], [3, 1]], ['pushoff', 5, 480, 560, ['fastpush'], [6, 3]], ['power', 5, 810, 330, ['broadjump', 'splitjump', 'onehop', 'pushoff'], [3, 2]],
+]) TREE[id] = [n, x, y, needs, { ex: id === 'power' ? 'tuckjump' : id, weeks, tree: 'power', name: '' }];
+
 Object.assign(QUESTS, {
+  power: { name: 'Lasting power', power: 1, done: 'Lasting power complete! Now a little keeps it.', note: 'You get one or two short moves about every third day, on top of your usual quests. Once you have mastered them all, leave the questline on: the same small dose keeps coming, with the moves taking turns, and the targets stop growing. After the squat jump, the check-in also asks for a broad jump about once a month, so you can see whether your power is holding.' },
   hyrox: { name: 'Hyrox', day: 1, lead: ['walk', 'walkrun', 'run', 'racemix'], eta: 'Race-ready ETA', done: 'You are ready for a Hyrox!', note: 'The target is 50 minutes of running mixed with stations, about half a race. Coaches rarely suggest rehearsing the whole race, because it takes days to recover from. Once you are here, spend 8 to 12 weeks practising on a real sled about once a week, then race. Doubles share the stations, and a relay of four means 2 km and two stations each, so either makes a good first race.' },
   sunsalbig: { name: 'Sun salutations', day: 1, note: 'The target is ten rounds in a row at the pace of your breath, which takes about ten minutes. Drop your knees in the plank whenever you need to. It still counts.' },
   treebig: { name: 'Tree pose', day: 1, note: 'Put your foot above or below the knee, never against the side of it. Practise next to a wall.' },
@@ -117,4 +125,4 @@ function loadGoal(id, s = settings()) {
   // Early sessions may be logged under the lower targets the app once offered, about 0.6 of these. They keep counting.
   return roundLoad(ex, s.bw * w * (s.scale === 'low' ? .6 : 1), s.units === 'imperial');
 }
-const nodeName = id => { const o = TREE[id][4], kg = loadGoal(id); return QUESTS[id]?.name || o?.name || (o ? `${SHORT[o.ex]}${o.race ? ` ${exOf(id).sets}\u00a0×\u00a0${TREE[id][0]}${exOf(id).unit === 'sec' ? '\u00a0sec' : ''},` : ''} ${kg ? showW(kg) + '\u00a0' + uW() : o.w + '× body'}` : EX[id].name); };
+const nodeName = id => { const o = TREE[id][4], kg = loadGoal(id); return standIn(id) && !mastered(id) ? `${exOf(id).name} (for ${rawEx(id).name.toLowerCase()})` : QUESTS[id]?.name || o?.name || (o && treeOf(id) !== 'power' ? `${SHORT[o.ex]}${o.race ? ` ${exOf(id).sets}\u00a0×\u00a0${TREE[id][0]}${exOf(id).unit === 'sec' ? '\u00a0sec' : ''},` : ''} ${kg ? showW(kg) + '\u00a0' + uW() : o.w + '× body'}` : EX[id].name); };

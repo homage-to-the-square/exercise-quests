@@ -7,6 +7,7 @@ const WIDE = {
   bridge: [19, 12, 40], hipthrust: [22, 14, 30], blockbridge: [19, 12, 40], fullbridge: [17, 13, 5], fold: [11, 8], downdog: [16, 11], cobra: [15, 7, 5], child: [13, 14, 10, 40], boxing: [6, 11, 10], oneleg: [46, 5], hinge: [30, 5], split: [13, 3], lowlunge: [6, 7], halfsplit: [14, 6], splitblock: [17, 3], splithigh: [17, 4], splitcushion: [17, 3], heelpress: [14, 6], leglift: [14, 8], couch: [9, 8], kneepress: [16, 8, 40], frog: [12, 36, 40, 42], lunge: [4, 8],
   hang: [20, 5], negpull: [21, 5, 35], pullup: [21, 5, 35], c2b: [23, 5, 35], kneeraise: [20, 5], legraise: [20, 4], tucklever: [18, 5], lever: [18, 4], bardip: [20, 5, 20], negmu: [20, 5, 25], muscleup: [20, 5, 25], lsit: [18, 4, 5], hollow: [10, 4],
   boxpike: [17, 8], wallwalk: [17, 6], wallhold: [17, 5], toepull: [17, 5], handstand: [16, 4], wristprep: [13, 9, 0],
+  walldog: [15, 9], aswitch: [14, 6], fastsquat: [11, 13, 10, 28], stick: [16, 10], pogo: [15, 8], squatjump: [16, 10], broadjump: [16, 10], tuckjump: [15, 9], splitjump: [16, 8], onehop: [15, 5], fastpush: [20, 7, 45], pushoff: [22, 7, 48],
   broadburpee: [16, 8, 30, 25], carry: [21, 6, 5], loadlunge: [4, 8], squatpress: [5, 16, 20, 34], ski: [13, 9, 15],
   hiphinge: [15, 9, 60], legswings: [15, 6, 60], anklerocks: [15, 8, 60], armcircles: [15, 7], scappush: [16, 8], easyhang: [20, 6],
   sunsal: [15, 7], halfsun: [13, 7], chairpose: [14, 8], warrior3: [13, 4], quadstand: [14, 5], dancer: [14, 5], crow: [15, 9, 25, 35], crowlift: [15, 9, 25, 35], figfour: [9, 7, 15, 35], pigeon: [13, 6, 20, 60],
@@ -93,7 +94,7 @@ function cornerInner(ex, t, deg = 52) {
 }
 // Frame both ends of the movement, at the same shape as the side view.
 // Moves shown straight from the front in the first view. The diagonal view always stays.
-const FACING = new Set('jacks rope ropelong lateral pullapart dbpress pulldown hang negpull pullup c2b sidebend oneleg butterfly frog cossack straddle pancake halfstraddle sideblock sidepulse sideflow sidesplit warrior2 treepose yogisquat seatedtwist armcircles sideshift easyhang frogrock'.split(' '));
+const FACING = new Set('jacks skater rope ropelong lateral pullapart dbpress pulldown hang negpull pullup c2b sidebend oneleg butterfly frog cossack straddle pancake halfstraddle sideblock sidepulse sideflow sidesplit warrior2 treepose yogisquat seatedtwist armcircles sideshift easyhang frogrock'.split(' '));
 const frames = {};
 function frame(ex, deg = 52) {
   aim(deg);

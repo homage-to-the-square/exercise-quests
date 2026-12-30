@@ -23,7 +23,7 @@ function share(id) {
     const best = Math.max(from, ...days.flatMap(d => { const q = H.days[d].q[ex.id]; return [...(q?.w && q.feel && q.feel !== 'hard' ? [{ w: q.w, r: q.target }] : []), ...liftSets(ex, d)]; }).map(best1));
     return Math.min(.9, (best - from) / (to - from));
   }
-  const from = ex.base[settings().level - 1], to = TREE[id][0];
+  const from = ex.base[settings().level - 1], to = goalN(id);
   const best = Math.max(from, ...days.map(d => H.days[d].q[ex.id]).filter(q => q?.feel && q.feel !== 'hard').map(q => q.target));
   return to > from ? Math.min(.9, (best - from) / (to - from)) : 0;
 }
@@ -34,7 +34,7 @@ function eta(id) {
   const s = settings(), count = perDay(), gym = s.place === 'gym', kind = g => gym && treeOf(g) === 'strength', weights = Math.ceil(count / 2), slots = gym ? (kind(id) ? weights : count - weights) : count - (s.home.some(g => g !== 'mat') ? 1 : 0);
   const home = Object.keys(QUESTS).filter(g => path(g).includes(id) && (goalOn(g) || treeOf(g) === treeOf(id))), on = home.filter(goalOn);
   const same = Math.min(...(on.length ? on : home).map(g => s.goals.filter(x => x !== g && QUESTS[x]?.day === QUESTS[g].day && kind(x) === kind(g)).length + 1));
-  const need = i => typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
+  const need = i => dropped(i) ? 0 : typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
   const work = path(id).filter(i => !mastered(i)).reduce((a, i) => a + need(i), 0);
   const weeks = Math.max(chain(id), work / Math.min(2, Math.max(1, slots / same))) * Math.max(1, same / slots) * Math.max(1, 6 / (7 - s.rest.length));
   return Math.max(weeks, ...TREE[id][3].filter(i => !mastered(i)).map(eta));   // never sooner than the moves before it
@@ -45,7 +45,8 @@ function timeSpan(w) {
 }
 function etaText(id, date) {
   if (mastered(id)) return '';
-  const left = path(id).filter(i => !mastered(i)), w = eta(id), at = placeOf(today()), here = i => lacks(exOf(i), at);
+  if (dropped(id)) return 'No ETA, because you skip this move.';
+  const left = path(id).filter(i => !mastered(i) && !dropped(i)), w = eta(id), at = placeOf(today()), here = i => lacks(exOf(i), at);
   if (left.some(i => !safe(exOf(i)))) return 'No ETA, because it needs moves you go easy on. You can change that in Setup.';
   const gone = [...new Set(left.flatMap(here))], home = settings().home, list = gs => gs.map(g => (['blocks', 'dumbbells'].includes(g) ? '' : 'a ') + GEAR[g].toLowerCase()).join(' and ');
   const never = gone.filter(g => !home.includes(g) && !gearAt('gym').includes(g)), own = gone.filter(g => home.includes(g)), away = gone.filter(g => !never.includes(g) && !own.includes(g));
