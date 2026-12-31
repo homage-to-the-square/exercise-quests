@@ -102,10 +102,11 @@ const lacks = (ex, place) => gearOf(ex).filter(g => !gearAt(place).includes(g));
 const safe = ex => !ex.avoid.some(a => settings().avoid.includes(a));
 const allowed = (ex, place) => safe(ex) && !denied(ex.id) && !lacks(ex, place).length;
 // cat is a category, or a movement type (pat) for weights.
-function ranked(cat, day, salt = '') {
+// tired: also gentle moves that have had their turns this week.
+function ranked(cat, day, salt = '', tired) {
   const r = rng(day + salt + cat), last = {}, power = powerSubs(), stand = new Set(Object.keys(settings().nope).map(subOf));   // substitutes you picked join in, and come up a little more often
   for (let i = 1; i <= 6; i++) for (const id in H.days[shift(day, -i)]?.q || {}) last[id] ??= i;
-  return EXERCISES.filter(e => (e.cat === cat || e.pat === cat) && !e.power && !power.includes(e.id) && (stand.has(e.id) || !e.skill && (e.lvl || 1) <= settings().level) && allowed(e, placeOf(day))).map(e => ({ e, s: (last[e.id] || 7) + r() * 5 + (stand.has(e.id) ? 2 : 0) + (e.cat === 'cardio' && gearOf(e).includes('gym') ? 12 : 0) })).sort((a, b) => b.s - a.s).map(x => x.e);
+  return EXERCISES.filter(e => (e.cat === cat || e.pat === cat) && !e.power && !power.includes(e.id) && (stand.has(e.id) || !e.skill && (e.lvl || 1) <= settings().level) && allowed(e, placeOf(day)) && (rested(e.id, day) || tired && OFTEN[e.id] >= 4)).map(e => ({ e, s: (last[e.id] || 7) + r() * 5 + (stand.has(e.id) ? 2 : 0) + (e.cat === 'cardio' && gearOf(e).includes('gym') ? 12 : 0) })).sort((a, b) => b.s - a.s).map(x => x.e);
 }
 // Moves that can take the place of one in a day's list. A power move makes way for another power move.
 const like = (id, day, salt) => isPower(id) ? Object.keys(QUESTS).filter(g => QUESTS[g].power && goalOn(g)).flatMap(g => powerMoves(g, day, placeOf(day), 1)) : ranked(EX[id].pat || EX[id].cat, day, salt).map(e => e.id);
@@ -130,7 +131,7 @@ function gymLate(day) {
 const RUNS = ['walkrun', 'run', 'racemix'];
 function makePlan(day, keep = [], salt = '') {
   const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], subs = powerSubs(), extra = id => EX[id].power || subs.includes(id), usual = () => ids.filter(i => !extra(i)), room = () => usual().length < (isRest(day) ? 2 : count), racing = s.goals.some(g => QUESTS[g]?.lead);   // with a race on, one run a day is enough
-  const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place) && !(racing && RUNS.includes(id) && ids.some(i => RUNS.includes(i)))) { ids.push(id); return true; } };
+  const add = (id, tired) => { if (id && room() && !ids.includes(id) && allowed(EX[id], place) && (tired === true || rested(id, day)) && !(racing && RUNS.includes(id) && ids.some(i => RUNS.includes(i)))) { ids.push(id); return true; } };
   if (!isRest(day)) {
     const n = dayNo(day), turn = n >> 1;
     // Power work comes on top of the usual number: two short moves, or one on a short day, with two easier days in between.
@@ -140,7 +141,7 @@ function makePlan(day, keep = [], salt = '') {
     const late = place === 'gym' ? gymLate(day) : [];
     let todays = Object.keys(QUESTS).filter(g => goalOn(g) && !QUESTS[g].power && (QUESTS[g].day === n % 2 || fresh.includes(g) || late.includes(g)));
     todays = todays.map((_, i) => todays[(i + turn) % todays.length]).sort((a, b) => fresh.includes(b) - fresh.includes(a));
-    const moves = todays.map(g => { const m = questMoves(g, turn, place, todays.length); return late.includes(g) && !fresh.includes(g) ? m.filter(id => lacks(EX[id], 'home').length) : m; }), served = new Set();
+    const moves = todays.map(g => { const m = questMoves(g, turn, place, todays.length, day); return late.includes(g) && !fresh.includes(g) ? m.filter(id => lacks(EX[id], 'home').length) : m; }), served = new Set();
     // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
     if (place === 'gym') {
       const race = todays.some(g => QUESTS[g].lead), lifts = Math.ceil(count / 2) - (race ? 1 : 0), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
@@ -162,6 +163,7 @@ function makePlan(day, keep = [], salt = '') {
   const have = usual().map(i => EX[i].cat), cats = (isRest(day) ? 'flex flex' : FOCUS[s.focus][1]).split(' ');
   const wanted = cats.filter(c => { const i = have.indexOf(c); if (i < 0) return true; have.splice(i, 1); });
   for (const c of [...wanted, ...cats, 'strength', 'flex', 'cardio', 'balance']) { if (!room()) break; ranked(c, day, salt).some(e => add(e.id)); }
+  for (const c of ['flex', 'balance', 'strength', 'cardio']) for (const e of room() ? ranked(c, day, salt, true) : []) add(e.id, true);   // with few moves to choose from, gentle ones may repeat
   // When the quests are short, up to two more fill the time you asked for.
   if (!isRest(day)) {
     const secs = {}, time = id => secs[id] ??= session(EX[id], target(EX[id], day)); let left = s.minutes * 60 - ids.reduce((a, i) => a + time(i), 0);
@@ -357,7 +359,7 @@ function drawPlayer(full) {
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
   dlg.classList.toggle('busy', P.phase !== 'ready' || P.round > 0);
-  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><p id="quest"></p><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<h2>How to do it</h2><p id="sets"></p><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div><button class="plain" style="margin-top:18px" data-w="${denied(ex.id) ? 'allow' : 'ask'}" data-id="${ex.id}">${denied(ex.id) ? 'You skip this move. Bring it back' : 'Not for me'}</button></section>`;
+  if (full) dlg.innerHTML = `<section class="hero"><div class="band"><div class="row" style="justify-content:space-between"><h2>${ex.name}${P.day === today() ? '' : `<br><small>For ${nice(P.day)}</small>`}</h2><button data-p="close">Close</button></div><p id="quest"></p><div class="stage" data-anim="${ex.id}"></div></div></section><section class="band work" id="work" aria-live="off"></section><section class="band" style="padding-top:0">${gearOf(ex).length ? `<p style="margin-bottom:12px"><b>You need:</b> ${gearOf(ex).map(g => GEAR[g].toLowerCase()).join(', ')}.</p>` : ''}<div class="warmup">${warmGuide(ex, P.day, P.kg)}</div>${(ex.skill || ex.load) && ex.cat !== 'flex' ? '<p style="margin-bottom:18px">Stop the set when your form slips.</p>' : ''}<p style="margin-bottom:18px"><b>How often:</b> ${howOften(ex.id)}${done ? '' : restNote(ex.id, P.day)}</p><h2>How to do it</h2><p id="sets"></p><ol class="how">${ex.how.map(h => `<li>${h}</li>`).join('')}</ol><div class="tips"><div><h3>Watch for</h3><p>${ex.watch}</p></div><div><h3>Make it easier</h3><p>${ex.easier}</p></div><div><h3>Make it harder</h3><p>${ex.harder}</p></div></div><button class="plain" style="margin-top:18px" data-w="${denied(ex.id) ? 'allow' : 'ask'}" data-id="${ex.id}">${denied(ex.id) ? 'You skip this move. Bring it back' : 'Not for me'}</button></section>`;
   const text = inWords(ex, n, P.kg);
   $('#quest').textContent = (done ? 'Done ✓ ' : plan(P.day).ids.includes(ex.id) ? (P.day === today() ? 'Today\'s quest: ' : 'Quest: ') : '') + text + '.'; $('#sets').textContent = howMany(ex, n, P.kg);
   const had = $('#work').contains(document.activeElement) && sig(document.activeElement);
@@ -453,7 +455,7 @@ app.addEventListener('click', e => {
   else if ('warm' in d) { const q = H.days[cur]?.q || {}, ids = plan(cur).ids; openWarm(drillsFor(ids.filter(i => !q[i]), placeOf(cur), ids), cur); }
   else if (d.check) H.days[cur]?.q[d.check] ? undo(cur, d.check) : complete(cur, d.check, null, goal(EX[d.check], cur), weightGoal(EX[d.check], cur));
   else if (d.day) { cur = shift(cur, +d.day); if (cur > today()) cur = today(); render(); }
-  else if (d.swap) { const p = plan(cur), alt = like(d.swap, cur, Math.random()).find(i => !p.ids.includes(i)); if (!alt) return toast('No other move of this type fits your setup'); Store.put(cur, 'plan', { ...p, ids: p.ids.map(i => i === d.swap ? alt : i) }); }
+  else if (d.swap) { const p = plan(cur), alt = like(d.swap, cur, Math.random()).find(i => !p.ids.includes(i)); if (!alt) return toast('No other move of this type is free today'); Store.put(cur, 'plan', { ...p, ids: p.ids.map(i => i === d.swap ? alt : i) }); }
   else if ('light' in d) { const p = plan(cur); Store.put(cur, 'plan', { ...p, light: !p.light }); }
   else if ('shuffle' in d) Store.put(cur, 'plan', { ...makePlan(cur, plan(cur).ids.filter(i => H.days[cur]?.q[i]), Math.random()), light: plan(cur).light || false });
   else if (d.lift) { chooseLift(d.lift); render(); }

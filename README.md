@@ -31,4 +31,4 @@ The code is public. Your workouts, chosen questlines and settings are not, becau
 
 ## Files
 
-`exercises.js`, `skills.js`, `gym.js`, `yoga.js`, `hyrox.js`, `power.js` content · `subs.js` moves you skip and their substitutes · `figure.js` animated coach · `view.js` its second angle · `store.js` saving and syncing · `tree.js` calisthenics tree and tree page · `milestones.js` strength, cardio, yoga, power and events trees · `eta.js` ETAs · `warmup.js` warm-ups · `lifts.js` lift log, comparisons · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)
+`exercises.js`, `skills.js`, `gym.js`, `yoga.js`, `hyrox.js`, `power.js` content · `subs.js` moves you skip and their substitutes · `often.js` how many times a week each move may come up · `figure.js` animated coach · `view.js` its second angle · `store.js` saving and syncing · `tree.js` calisthenics tree and tree page · `milestones.js` strength, cardio, yoga, power and events trees · `eta.js` ETAs · `warmup.js` warm-ups · `lifts.js` lift log, comparisons · `app.js` everything else · `vendor/supabase.js` Supabase client 2.121.0 (MIT)

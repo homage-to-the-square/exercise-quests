@@ -76,13 +76,13 @@ const questSteps = g => nextUp(g).map(id => exOf(id).id);
 // Quest moves for one big skill: what is open now, rotating between branches, then moves to keep sharp.
 // At the gym, moves you cannot do at home come first two rounds out of three. The third keeps the other branches moving.
 // lines: questlines sharing the day. A round is over once each of them has had first pick.
-function questMoves(g, turn, place, lines) {
+function questMoves(g, turn, place, lines, day) {
   const lead = QUESTS[g].lead || [], open = nextUp(g), heads = open.filter(id => lead.includes(exOf(id).id)), now = open.filter(id => !heads.includes(id)), k = now.length ? (place === 'gym' ? Math.floor(turn / 3 / lines) : turn) % now.length : 0;
   const list = [...now.slice(k), ...now.slice(0, k)], gymOnly = id => place === 'gym' && (Math.floor(turn / lines) % 3 === 2) !== lacks(exOf(id), 'home').length > 0;
   // Some questlines open every session with the same kind of move, such as running for a race.
   // Once learned, plain runs and mixed sessions stay in, and the other finished steps take turns, its own stations first.
   const kinds = ids => ids.filter((id, i) => ids.findIndex(x => exOf(x) === exOf(id)) === i), old = path(g).filter(mastered).reverse();
-  const first = lead.length ? kinds([...heads, ...old.filter(id => lead.slice(-2).includes(exOf(id).id))]) : [], head = first.length ? [first[turn % first.length]] : [];
+  const first = lead.length ? kinds([...heads, ...old.filter(id => lead.slice(-2).includes(exOf(id).id))]) : [], head = first.map((_, i) => first[(i + turn) % first.length]).filter(id => !day || rested(exOf(id).id, day)).slice(0, 1);
   const spin = ids => ids.map((_, i) => ids[(i + turn) % ids.length]), done = kinds(old.filter(id => !lead.includes(exOf(id).id))), keep = lead.length ? [...spin(done.filter(id => treeOf(id) === treeOf(g))), ...spin(done.filter(id => treeOf(id) !== treeOf(g)))] : old;
   const steps = [...list.filter(gymOnly), ...list.filter(id => !gymOnly(id))], own = done.filter(id => treeOf(id) === treeOf(g) && !lacks(exOf(id), place).length);
   if (lead.length && own.length && turn % 2) steps.splice(1, 0, own[(turn >> 1) % own.length]);   // every other session refreshes one finished station
@@ -91,7 +91,7 @@ function questMoves(g, turn, place, lines) {
 
 // Power moves for a day: what is open now, then mastered ones, taking turns by session. Legs and arms both get a turn, because the list is spun whole.
 function powerMoves(g, day, place, each) {
-  const done = Object.keys(H.days).filter(d => d < day && Object.keys(H.days[d].q).some(isPower)).length, spin = (l, by) => l.map((_, i) => l[(i + by) % l.length]), ids = l => [...new Set(l.map(i => exOf(i).id))].filter(id => allowed(EX[id], place));
+  const done = Object.keys(H.days).filter(d => d < day && Object.keys(H.days[d].q).some(isPower)).length, spin = (l, by) => l.map((_, i) => l[(i + by) % l.length]), ids = l => [...new Set(l.map(i => exOf(i).id))].filter(id => allowed(EX[id], place) && rested(id, day));
   const now = ids(nextUp(g)), old = ids(path(g).filter(mastered).reverse()).filter(id => !now.includes(id));
   return [...spin(now, done * each), ...spin(old, done * (now.length ? 1 : each))];
 }

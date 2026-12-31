@@ -28,7 +28,7 @@ function deny(id, sub) {
   for (const k in all) if (all[k] !== old[k]) Store.put('profile', 'nope:' + k, all[k]);
   for (const [day, p] of days) {
     if (!p.ids.includes(id) || H.days[day]?.q[id]) continue;
-    const ok = i => i && !p.ids.includes(i) && allowed(EX[i], placeOf(day)), alt = ok(sub) ? sub : like(id, day).find(ok);
+    const ok = i => i && !p.ids.includes(i) && allowed(EX[i], placeOf(day)), alt = ok(sub) && rested(sub, day) ? sub : like(id, day).find(ok);
     Store.put(day, 'plan', { ...p, ids: p.ids.map(i => i === id ? alt : i).filter(Boolean) });
   }
 }
@@ -43,6 +43,6 @@ function askDeny(id) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; $('[data-w=cancel]', dlg).focus();
 }
 function denyClick(b) {
-  const { id, sub } = b.dataset; deny(id, sub); document.body.append(toastEl); dlg.close(); toast(sub ? `${EX[id].name} is out, ${EX[sub].name} is in` : `${EX[id].name} will not come up again`);
+  const { id, sub } = b.dataset; deny(id, sub); document.body.append(toastEl); dlg.close(); toast(sub ? `${EX[id].name} is out, ${EX[sub].name} ${rested(sub, today()) ? 'is in' : 'takes over after its rest days'}` : `${EX[id].name} will not come up again`);
 }
 const viewSkipped = () => { const l = Object.keys(settings().nope).filter(id => EX[id] && denied(id)); return `<section class="band"><h2>Moves you skip</h2>${l.length ? `<ul class="log" style="margin-top:12px">${l.map(id => `<li><div><h3>${EX[id].name}</h3><p>${subOf(id) ? 'Instead: ' + EX[subOf(id)].name : 'No substitute'}</p></div><button data-deny="${id}" aria-label="Change what replaces ${EX[id].name}">Change</button><button class="plain" data-allow="${id}" aria-label="Bring back ${EX[id].name}">Bring back</button></li>`).join('')}</ul>` : '<p style="margin-top:8px">None. Tap "Not for me" on a quest or a guide to swap a move for one that trains the same thing.</p>'}</section>`; };
