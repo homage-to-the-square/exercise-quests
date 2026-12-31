@@ -120,19 +120,27 @@ function easeBack(ex, last, day) {
   return i > 0 && ds.length - i < 4 && last < from;
 }
 const powerDue = day => ![1, 2].some(n => Object.keys(H.days[shift(day, -n)]?.q || {}).some(isPower));
+// Questlines take turns by odd and even days, so regular gym days could always miss one. After four days without a gym turn it joins on its off day, with only the moves that need the gym.
+const dayNo = day => Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5);
+function gymLate(day) {
+  const past = Object.keys(H.days).filter(d => d < day && hasWork(H.days[d]) && placeOf(d) === 'gym').sort().map(dayNo), n = dayNo(day);
+  const isLate = own => { let last = -Infinity; for (const d of past) if (d % 2 === own || d - last >= 4) last = d; return n % 2 !== own && n - last >= 4; }, by = [0, 1].map(isLate);
+  return Object.keys(QUESTS).filter(g => goalOn(g) && !QUESTS[g].power && by[QUESTS[g].day]);
+}
 const RUNS = ['walkrun', 'run', 'racemix'];
 function makePlan(day, keep = [], salt = '') {
   const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], subs = powerSubs(), extra = id => EX[id].power || subs.includes(id), usual = () => ids.filter(i => !extra(i)), room = () => usual().length < (isRest(day) ? 2 : count), racing = s.goals.some(g => QUESTS[g]?.lead);   // with a race on, one run a day is enough
   const add = id => { if (id && room() && !ids.includes(id) && allowed(EX[id], place) && !(racing && RUNS.includes(id) && ids.some(i => RUNS.includes(i)))) { ids.push(id); return true; } };
   if (!isRest(day)) {
-    const n = Math.round(Date.UTC(...day.split('-').map((v, i) => i === 1 ? v - 1 : +v)) / 864e5), turn = n >> 1;
+    const n = dayNo(day), turn = n >> 1;
     // Power work comes on top of the usual number: two short moves, or one on a short day, with two easier days in between.
     if (powerDue(day)) for (const g in QUESTS) if (goalOn(g) && QUESTS[g].power) for (const id of powerMoves(g, day, place, count > 3 ? 2 : 1)) if (!ids.includes(id) && ids.filter(extra).length < (count > 3 ? 2 : 1)) ids.push(id);
     // A questline started today joins today, and goes first, even if it is not its usual day.
     const f = Store.get('profile', 'fresh'), fresh = f?.day === day ? f.goals : [];
-    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && !QUESTS[g].power && (QUESTS[g].day === n % 2 || fresh.includes(g)));
+    const late = place === 'gym' ? gymLate(day) : [];
+    let todays = Object.keys(QUESTS).filter(g => goalOn(g) && !QUESTS[g].power && (QUESTS[g].day === n % 2 || fresh.includes(g) || late.includes(g)));
     todays = todays.map((_, i) => todays[(i + turn) % todays.length]).sort((a, b) => fresh.includes(b) - fresh.includes(a));
-    const moves = todays.map(g => questMoves(g, turn, place, todays.length)), served = new Set();
+    const moves = todays.map(g => { const m = questMoves(g, turn, place, todays.length); return late.includes(g) && !fresh.includes(g) ? m.filter(id => lacks(EX[id], 'home').length) : m; }), served = new Set();
     // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
     if (place === 'gym') {
       const race = todays.some(g => QUESTS[g].lead), lifts = Math.ceil(count / 2) - (race ? 1 : 0), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
