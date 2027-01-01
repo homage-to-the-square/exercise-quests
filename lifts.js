@@ -18,7 +18,7 @@ function strengthHistory() {
   for (const day in H.days) {
     const r = H.days[day];
     for (const l of Object.values(r.l)) for (const s of l.sets) add(l.name, l.type, day, scoreOf(l.name, l.type)(s));
-    for (const id in r.q) if (EX[id].load) { if (r.q[id].w) add(EX[id].name, 'wr', day, EX[id].far ? r.q[id].w : e1rm({ w: r.q[id].w, r: r.q[id].target })); } else if (EX[id].unit !== 'min') add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
+    for (const id in r.q) if (EX[id].load) { if (r.q[id].w) add(EX[id].name, 'wr', day, EX[id].far ? r.q[id].w : e1rm({ w: r.q[id].w, r: r.q[id].target })); } else if (!['min', 'm', 'km'].includes(EX[id].unit)) add(EX[id].name, EX[id].unit === 'reps' ? 'r' : 't', day, r.q[id].target);
   }
   return Object.values(out).map(o => ({ ...o, pts: Object.keys(o.by).sort().map(d => ({ d, v: o.by[d] })) })).filter(o => o.pts.length);
 }
@@ -96,7 +96,7 @@ function saveLift() {
   if (moved) Store.put(L.from.day, 'l:' + L.from.id, { gone: true });
   L = { ...blank(), day };
   const had = H.mastered, level = H.level; Store.put(day, 'l:' + id, { name, type, sets: merged });
-  if (cheer(had, EXERCISES.find(e => [e.name, TIMED[e.id]].some(n => n?.toLowerCase() === name.toLowerCase())), level)) return;
+  if (cheer(had, EXERCISES.filter(e => [e.name, TIMED[e.id]].some(n => n?.toLowerCase() === name.toLowerCase())), level)) return;
   if (top && best > top * 1.0001) { party(); toast('New personal best!'); } else toast('Saved');
 }
 const goodSets = d => !d.gone && TYPES[d.type] && Array.isArray(d.sets) && d.sets.length;

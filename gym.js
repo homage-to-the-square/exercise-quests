@@ -4,8 +4,8 @@
 //   bar: a barbell, so never lighter than the empty bar      grow: longest session grows at most this much, once a week
 //   inc: kg added after a set that felt too easy
 //   hold / cable: equipment drawn on the coach (see figure.js)
-const GEAR = { mat: 'Yoga mat', blocks: 'Yoga blocks', chair: 'Sturdy chair or box', dumbbells: 'Dumbbells', bands: 'Resistance band', bar: 'Pull-up bar', pole: 'Fixed, sturdy pole', gym: 'Gym machines and barbells' };
-const HOME_GEAR = Object.keys(GEAR).filter(g => g !== 'gym'), GYM_GEAR = Object.keys(GEAR).filter(g => g !== 'pole');
+const GEAR = { mat: 'Yoga mat', blocks: 'Yoga blocks', chair: 'Sturdy chair or box', dumbbells: 'Dumbbells', bands: 'Resistance band', bar: 'Pull-up bar', pole: 'Fixed, sturdy pole', sled: 'Weight sled', skierg: 'SkiErg (ski machine)', gym: 'Gym machines and barbells' };
+const HOME_GEAR = Object.keys(GEAR).filter(g => !['gym', 'sled', 'skierg'].includes(g)), GYM_GEAR = Object.keys(GEAR).filter(g => !['pole', 'sled', 'skierg'].includes(g));
 const gearOf = ex => [].concat(ex.gear || []);
 
 // What the moves in exercises.js and skills.js need.

@@ -31,10 +31,10 @@ function share(id) {
 // chain of moves and all the work divided by that room. It stretches when more questlines share a day than there are places.
 function eta(id) {
   // At the gym, strength questlines share the weight places and the rest share what is left.
-  const s = settings(), count = perDay(), gym = s.place === 'gym', kind = g => gym && treeOf(g) === 'strength', weights = Math.ceil(count / 2), slots = gym ? (kind(id) ? weights : count - weights) : count - (s.home.some(g => g !== 'mat') ? 1 : 0);
+  const s = settings(), count = perDay(), gym = s.place === 'gym', kind = g => gym && lifting(g), weights = Math.ceil(count / 2), slots = gym ? (kind(id) ? weights : count - weights) : count - (s.home.some(g => g !== 'mat') ? 1 : 0);
   const home = Object.keys(QUESTS).filter(g => path(g).includes(id) && (goalOn(g) || treeOf(g) === treeOf(id))), on = home.filter(goalOn);
   const same = Math.min(...(on.length ? on : home).map(g => s.goals.filter(x => x !== g && QUESTS[x]?.day === QUESTS[g].day && kind(x) === kind(g)).length + 1));
-  const need = i => dropped(i) ? 0 : typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
+  const need = i => dropped(i) || covered(i) ? 0 : typical(i) * (1 - share(i)), chain = i => mastered(i) ? 0 : need(i) + Math.max(0, ...TREE[i][3].map(chain));
   const work = path(id).filter(i => !mastered(i)).reduce((a, i) => a + need(i), 0);
   const weeks = Math.max(chain(id), work / Math.min(2, Math.max(1, slots / same))) * Math.max(1, same / slots) * Math.max(1, 6 / (7 - s.rest.length));
   return Math.max(weeks, ...TREE[id][3].filter(i => !mastered(i)).map(eta));   // never sooner than the moves before it
@@ -45,11 +45,12 @@ function timeSpan(w) {
 }
 function etaText(id, date) {
   if (mastered(id)) return '';
+  if (offKit(id)) return 'No ETA, because your gym setup does not use this step.';
   if (dropped(id)) return 'No ETA, because you skip this move.';
   const left = path(id).filter(i => !mastered(i) && !dropped(i)), w = eta(id), at = placeOf(today()), here = i => lacks(exOf(i), at);
   if (left.some(i => !safe(exOf(i)))) return 'No ETA, because it needs moves you go easy on. You can change that in Setup.';
   const gone = [...new Set(left.flatMap(here))], home = settings().home, list = gs => gs.map(g => (['blocks', 'dumbbells'].includes(g) ? '' : 'a ') + GEAR[g].toLowerCase()).join(' and ');
   const never = gone.filter(g => !home.includes(g) && !gearAt('gym').includes(g)), own = gone.filter(g => home.includes(g)), away = gone.filter(g => !never.includes(g) && !own.includes(g));
-  const when = [never.length && `once you have ${list(never)}`, own.length && 'with days at home', away.length && (away.includes('gym') ? 'with gym days' : `with gym days or ${list(away)} at home`)].filter(Boolean).join(' and ');
+  const when = [never.length && `once you have ${list(never)}`, own.length && 'with days at home', away.length && (away.some(g => ['gym', 'sled', 'skierg'].includes(g)) ? 'with gym days' : `with gym days or ${list(away)} at home`)].filter(Boolean).join(' and ');
   return `${QUESTS[id]?.eta || 'ETA'}: ${timeSpan(w)}${date && w >= 9 ? ` (${nice(shift(today(), Math.round(w * 7)), { month: 'long', year: 'numeric' })})` : ''}${when && ', ' + when}`;
 }

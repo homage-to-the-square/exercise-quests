@@ -1,5 +1,5 @@
 // Exercise library. Add your own by copying an entry.
-//   cat: strength | cardio | flex | balance      unit: reps | sec | min
+//   cat: strength | cardio | flex | balance      unit: reps | sec | min | m | km
 //   base: starting target for level 1/2/3        step: how much "too easy" / "too hard" changes it
 //   side: do each set once per side              avoid: hidden when that body part is marked sensitive
 //   pose: two key positions the coach animates between (see figure.js)

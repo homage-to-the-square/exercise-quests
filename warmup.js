@@ -26,8 +26,10 @@ const DRILLS = Object.fromEntries([
 // [exercises, how much they need it, drills, what to do in the exercise itself]. Rank 0 needs no separate warm-up.
 const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['walk treadmill bike rower ski', 0, '', 'Take the first two minutes easy. They count toward your time.'],
+  ['hill', 0, '', 'Walk two easy minutes on the flat first.'],
+  ['row1k ski1k', 0, '', 'Do two easy minutes first, then start the distance.'],
   ['catcow child sidebend butterfly cobra fold hamstring lowlunge downdog walldog blockbridge blockfold wristprep halfsplit heelpress leglift couch kneepress frog cossack straddle pancake halfstraddle', 0, '', 'Ease into the first hold. If this is your first move today, march on the spot for a minute first.'],
-  ['squat lunge stepup inclinepush calf bridge superman deadbug birddog bandrow pullapart', 0, '', 'Make the first three reps slow and small.'],
+  ['squat lunge stepup inclinepush calf bridge onelegbridge sideleg superman deadbug birddog bandrow pullapart', 0, '', 'Make the first three reps slow and small.'],
   ['wallsit plank sideplank hollow', 0, '', 'Start the first hold in an easier position.'],
   ['oneleg march hinge', 0, '', 'Stay near a wall for the first set.'],
   ['halfsun sunsal', 0, '', 'Do the first round slowly, with small movements and soft knees. It is a warm-up in itself.'],
@@ -46,10 +48,10 @@ const WARM = {}; for (const [ids, rank, drills, cue] of [
   ['squatjump broadjump skater splitjump onehop tuckjump', 6, 'brisk legswings easysquat calfwarm anklerocks', 'Then do 2 easy reps at half effort. If your knees, shins or Achilles are sore, skip the jumps today.'],
   ['fastpush pushoff', 5, 'brisk armcircles scappush easypush', 'Then do 2 easy reps at half speed.'],
   ['carry', 3, 'brisk hiphinge', ''], ['loadlunge squatpress', 5, 'brisk easysquat anklerocks', ''],
-  ['walkrun run', 4, 'easywalk legswings', 'Make the first running minutes your slowest.'],
+  ['walkrun run runkm', 4, 'easywalk legswings', 'Make the first running minutes your slowest.'],
   ['rope', 4, 'brisk calfwarm anklerocks', 'Keep the first set slow and low.'], ['ropelong', 4, 'brisk calfwarm anklerocks', ''],
-  ['gobletsquat backsquat legpress', 5, 'brisk easysquat', ''], ['deadlift rdl', 5, 'brisk hiphinge', ''], ['hipthrust', 5, 'brisk bridgewarm', ''],
-  ['bench dbpress floorpress', 4, 'armcircles scappush', ''], ['dbrow pulldown cablerow', 3, 'armcircles', ''],
+  ['gobletsquat backsquat legpress splitsquat', 5, 'brisk easysquat', ''], ['sledpush', 5, 'brisk easysquat calfwarm', ''], ['deadlift rdl sledpull cablepull', 5, 'brisk hiphinge', ''], ['hipthrust', 5, 'brisk bridgewarm', ''],
+  ['bench dbpress floorpress', 4, 'armcircles scappush', ''], ['dbrow pulldown cablerow skirope', 3, 'armcircles', ''],
   ['hang', 4, 'easyhang', ''],
   ['negpull pullup c2b', 7, 'brisk armcircles easyhang', 'Then do 2 easy reps with your feet on a chair.'],
   ['kneeraise legraise', 7, 'brisk armcircles easyhang', 'Then do 3 small bent-knee raises.'],
@@ -76,6 +78,7 @@ const minutes = ds => Math.max(1, Math.round(ds.reduce((a, d) => a + DRILLS[d].s
 // Lighter practice sets before a heavy one, in weights that exist.
 function lightSets(ex, kg) {
   if (!ex.load || !WARM[ex.id].rank) return '';
+  if (ex.sled) return `Then do one easy lane with ${kg ? `about ${showW(roundLoad(ex, kg / 2))} ${uW()}` : 'the empty sled'}.`;
   if (ex.unit === 'sec') return `Then carry ${kg ? `${showW(roundLoad(ex, kg / 2))} ${uW()} in each hand` : 'about half the weight you plan to use'} for 20 seconds.`;
   const two = ['backsquat', 'deadlift', 'bench'].includes(ex.id), bar = emptyBar(ex);
   if (!kg) return `Then do 8 easy reps at about half the weight you plan to use${two ? ', and 4 at about three quarters' : ''}.`;

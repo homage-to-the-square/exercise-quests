@@ -4,8 +4,11 @@
 //   or { name, km, min } for a distance to cover in one go, within min minutes if given. Its target per set is then the easy session to practise with.
 // Load targets and weeks are judgment, checked against strength tables and beginner plans. Edit them freely.
 const TREES = { cal: { name: 'Calisthenics', hub: [620, 540], size: [1210, 1185] }, strength: { name: 'Strength', hub: [742, 729], size: [1613, 1485] }, cardio: { name: 'Cardio', hub: [623, 568], size: [1171, 1127] }, yoga: { name: 'Yoga', hub: [529, 465], size: [1148, 921] }, power: { name: 'Power', hub: [110, 400], size: [940, 700] },
+  // private: shown only when you are signed in
+  looks: { name: 'Aesthetics', private: 1, hub: [560, 470], size: [1170, 1090], also: { bridge: [690, 270], rdl1: [690, 510], rdl2: [830, 580], hipthrust1: [820, 480], hipthrust2: [940, 470], pulldown1: [440, 390], pulldown2: [320, 360], row1: [440, 500], row2: [320, 480], press1: [450, 280], press2: [340, 240], lateral1: [440, 165], lateral2: [310, 130],
+    curl1: [330, 590], curl2: [210, 640], floor1: [540, 610], pushdown1: [420, 700], pushdown2: [300, 760], bench1: [600, 720], bench2: [600, 850], pushup: [730, 780] } },
   // also: steps from the other trees that this one builds on, and where to draw them here
-  events: { name: 'Events', hub: [117, 622], size: [728, 1144], also: { walk30: [105, 450], run1: [100, 287], run3: [218, 135], run10: [358, 110], run20: [484, 195], run5k: [616, 285], run60: [586, 429], row10: [214, 568], row20: [438, 544], row1: [326, 605], row2: [439, 652], rdl1: [287, 713], rdl2: [402, 760], legpress1: [389, 868], squat: [277, 923], lunge: [447, 1014] } } };
+  events: { name: 'Events', hub: [117, 622], size: [860, 1144], also: { walk30: [105, 450], run1: [100, 287], run3: [218, 135], row10: [214, 568], row1: [326, 605], row2: [439, 652], rdl1: [287, 713], rdl2: [402, 760], legpress1: [389, 868], squat: [277, 923], lunge: [447, 1014] } } };
 for (const [id, ex, n, x, y, needs, weeks, w] of [
   ['floor1', 'floorpress', 10, 614, 629, [], [4, 1], .15], ['floor2', 'floorpress', 10, 499, 646, ['floor1'], [16, 6], .21], ['floor3', 'floorpress', 10, 387, 685, ['floor2'], [40, 28], .3], ['floorstrong', 'floorpress', 10, 256, 648, ['floor3'], [95, 85], .41],
   ['pushdown1', 'pushdown', 10, 602, 508, ['floor1'], [8, 3], .28], ['pushdown2', 'pushdown', 10, 603, 373, ['pushdown1'], [20, 12], .37], ['pushdown3', 'pushdown', 10, 489, 311, ['pushdown2'], [44, 36], .5], ['pushdownstrong', 'pushdown', 10, 359, 276, ['pushdown3'], [75, 68], .65],
@@ -43,16 +46,37 @@ for (const [id, ex, n, x, y, needs, weeks, name] of [
 ]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'yoga', name }];
 
 // Hyrox: the last field is the share of the race weight, for one dumbbell each in the carry, or a name.
-const RACE = { carry: { men: 24, women: 16 }, loadlunge: { men: 20, women: 10 }, squatpress: { men: 6, women: 4 } };   // kg, open division, 2026/27
-for (const [id, ex, n, x, y, needs, weeks, o] of [
+const RACE = { carry: { men: 24, women: 16 }, loadlunge: { men: 20, women: 10 }, squatpress: { men: 6, women: 4 }, sledpush: { men: 152, women: 102 }, sledpull: { men: 103, women: 78 } };   // kg, open division, 2026/27. Sleds include the sled itself
+for (const [id, ex, n, x, y, needs, weeks, o, kit, like, was] of [
   ['broad6', 'broadburpee', 6, 212, 244, [], [3, 1], 'Burpee jumps 3\u00a0×\u00a06'], ['broad15', 'broadburpee', 15, 345, 327, ['broad6'], [10, 6], 'Burpee jumps 3\u00a0×\u00a015'],
   ['carry1', 'carry', 45, 233, 352, [], [4, 1], .5], ['carry2', 'carry', 60, 473, 419, ['carry1'], [14, 6], 1],
   ['lunge1', 'loadlunge', 16, 613, 880, ['lunge'], [4, 2], .5], ['lunge2', 'loadlunge', 34, 628, 725, ['lunge1'], [14, 8], 1],
   ['wall1', 'squatpress', 12, 501, 906, ['squat'], [4, 2], .7], ['wall2', 'squatpress', 25, 515, 760, ['wall1'], [12, 7], 1],
-  ['ski5', 'ski', 5, 237, 460, [], [2, 1], 'Ski machine 5\u00a0min'], ['ski10', 'ski', 10, 361, 435, ['ski5'], [4, 2], 'Ski machine 10\u00a0min'],
-  ['mix20', 'racemix', 20, 357, 219, ['run20', 'broad6'], [4, 2], 'Run and station mix 20\u00a0min'], ['mix35', 'racemix', 35, 487, 311, ['mix20', 'run5k', 'broad15'], [8, 5], 'Run and station mix 35\u00a0min'],
-  ['hyrox', 'racemix', 50, 570, 577, ['mix35', 'run60', 'carry2', 'lunge2', 'wall2', 'ski10', 'row20', 'legpress1', 'row2', 'rdl2'], [8, 6], ''],
-]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'events', ...(typeof o === 'number' ? { race: o } : { name: o }) }];
+  ['row1k', 'row1k', 1000, 438, 544, ['row10'], [4, 2], 'Row 1,000\u00a0m', , 'row20'],
+  // kit: [equipment, whether this step is for a gym that has it, the station]. Only one version of a station is in play.
+  ['ski5', 'ski', 5, 237, 460, [], [2, 1], 'SkiErg 5\u00a0min', ['skierg', true, 'ski']], ['ski1k', 'ski1k', 1000, 361, 435, ['ski5'], [4, 2], 'SkiErg 1,000\u00a0m', ['skierg', true, 'ski'], , ['ski', 10]],
+  ['skirope', 'skirope', 30, 311, 432, [], [6, 3], 'Rope pulldown 4\u00a0×\u00a030', ['skierg', false, 'ski']],
+  ['sledpush1', 'sledpush', 12.5, 742, 728, ['legpress1'], [4, 2], .5, ['sled', true, 'push']], ['sledpush2', 'sledpush', 12.5, 784, 568, ['sledpush1'], [14, 8], 1, ['sled', true, 'push']],
+  ['hill', 'hill', 90, 724, 779, ['legpress1'], [6, 3], 'Steep march 4\u00a0×\u00a090\u00a0sec', ['sled', false, 'push']],
+  ['sledpull1', 'sledpull', 12.5, 683, 625, ['row2', 'rdl2'], [4, 2], .5, ['sled', true, 'pull']], ['sledpull2', 'sledpull', 12.5, 684, 512, ['sledpull1'], [14, 8], 1, ['sled', true, 'pull']],
+  ['cablepull', 'cablepull', 20, 670, 623, ['row2', 'rdl2'], [6, 3], 'Heavy rope pull 4\u00a0×\u00a020', ['sled', false, 'pull']],
+  // Runs by distance, because the race is eight runs of 1 km. like: the step in the cardio tree that covers the same ground.
+  ['rk1', 'runkm', 1, 358, 110, ['run3'], [2, 1], 'Run 1\u00a0km', , 'run10'], ['rk3', 'runkm', 3, 484, 195, ['rk1'], [3, 1], 'Run 3\u00a0km', , 'run20'], ['rk5', 'runkm', 5, 616, 285, ['rk3'], [7, 6], 'Run 5\u00a0km', , 'run5k'], ['rk8', 'runkm', 8, 586, 429, ['rk5'], [6, 5], 'Run 8\u00a0km', , 'run60'],
+  ['mix20', 'racemix', 2, 357, 219, ['rk3', 'broad6'], [4, 2], 'Race rounds 2\u00a0×\u00a01\u00a0km'], ['mix35', 'racemix', 3.5, 487, 311, ['mix20', 'rk5', 'broad15'], [8, 5], 'Race rounds 3.5\u00a0×\u00a01\u00a0km'],
+  ['hyrox', 'racemix', 5, 570, 577, ['mix35', 'rk8', 'carry2', 'lunge2', 'wall2', 'ski1k', 'row1k', 'legpress1', 'row2', 'rdl2', 'sledpush2', 'sledpull2', 'skirope', 'hill', 'cablepull'], [8, 6], ''],
+]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'events', kit, like, was, ...(typeof o === 'number' ? { race: o } : { name: o }) }];
+
+// Aesthetics: mostly steps from the other trees, pointed at one part of the body. The last field is a share of body weight or a name.
+for (const [id, ex, n, x, y, needs, weeks, o] of [
+  ['bridge1', 'onelegbridge', 12, 820, 260, ['bridge'], [6, 3], 'One-leg bridge 3\u00a0×\u00a012'], ['sideleg', 'sideleg', 20, 700, 390, [], [6, 3], 'Side leg raise 3\u00a0×\u00a020'],
+  ['split1', 'splitsquat', 8, 710, 610, [], [4, 2], .08], ['split2', 'splitsquat', 10, 830, 700, ['split1'], [16, 8], .18],
+  ['glutes', 'hipthrust', 12, 1060, 440, ['hipthrust2', 'rdl2', 'split2', 'bridge1', 'sideleg'], [20, 14], 1.25],
+  ['vshape', 'lateral', 15, 90, 330, ['pulldown2', 'row2', 'press2', 'lateral2'], [18, 12], .1],
+  ['arms', 'curl', 12, 170, 800, ['curl2', 'pushdown2'], [16, 11], .165],
+  ['chest', 'bench', 10, 600, 990, ['bench2', 'pushup'], [16, 12], .75],
+]) TREE[id] = [n, x, y, needs, { ex, weeks, tree: 'looks', ...(typeof o === 'number' ? { w: o } : { name: o }) }];
+// Questlines that train with weights, so a gym day serves them first.
+const lifting = g => ['strength', 'looks'].includes(treeOf(g));
 
 // Power: small sets of crisp reps. The targets stay put for good, because the point is to keep power, not to pile up jumps.
 for (const [id, n, x, y, needs, weeks] of [
@@ -63,7 +87,11 @@ for (const [id, n, x, y, needs, weeks] of [
 
 Object.assign(QUESTS, {
   power: { name: 'Lasting power', power: 1, done: 'Lasting power complete! Now a little keeps it.', note: 'You get one or two short moves about every third day, on top of your usual quests. Once you have mastered them all, leave the questline on: the same small dose keeps coming, with the moves taking turns, and the targets stop growing. After the squat jump, the check-in also asks for a broad jump about once a month, so you can see whether your power is holding.' },
-  hyrox: { name: 'Hyrox', day: 1, lead: ['walk', 'walkrun', 'run', 'racemix'], eta: 'Race-ready ETA', done: 'You are ready for a Hyrox!', note: 'The target is 50 minutes of running mixed with stations, about half a race. Coaches rarely suggest rehearsing the whole race, because it takes days to recover from. Once you are here, spend 8 to 12 weeks practising on a real sled about once a week, then race. Doubles share the stations, and a relay of four means 2 km and two stations each, so either makes a good first race.' },
+  hyrox: { name: 'Hyrox', day: 1, lead: ['walk', 'walkrun', 'runkm', 'racemix'], eta: 'Race-ready ETA', done: 'You are ready for a Hyrox!', note: 'The target is five rounds of a 1 km run and a station. The race has eight. Coaches rarely suggest rehearsing the whole race, because it takes days to recover from. Once you are here, spend 8 to 12 weeks practising on a real sled about once a week, then race. If your gym has a sled or a SkiErg, tick it in Setup. Until then you train those stations with moves any gym can offer. Doubles share the stations, and a relay of four means 2 km and two stations each, so either makes a good first race.' },
+  glutes: { name: 'Bigger glutes', day: 0, eta: 'Rough ETA', note: 'The target is hip thrusts for 12 with 1.25 times your body weight, which is a strength mark. Nobody can promise a size. In a nine-week study, hip thrusts and squats grew the glutes about equally, so what matters is adding weight or reps over months. Eat enough, with plenty of protein. Losing weight fast at the same time slows muscle growth.' },
+  vshape: { name: 'Wider back and shoulders', day: 1, eta: 'Rough ETA', note: 'Pulldowns and rows widen the back, and lateral raises widen the shoulders. Together they make the waist look smaller. Lift lateral raises slowly, and never swing them.' },
+  arms: { name: 'Bigger arms', day: 0, eta: 'Rough ETA', note: 'The triceps are the larger part of the upper arm, so pushdowns matter as much as curls. Rows, pulldowns and presses train the arms too.' },
+  chest: { name: 'Bigger chest', day: 1, eta: 'Rough ETA', note: 'Lower the bar slowly and use the full range. This builds muscle under the chest. It cannot choose where you lose fat.' },
   sunsalbig: { name: 'Sun salutations', day: 1, note: 'The target is ten rounds in a row at the pace of your breath, which takes about ten minutes. Drop your knees in the plank whenever you need to. It still counts.' },
   treebig: { name: 'Tree pose', day: 1, note: 'Put your foot above or below the knee, never against the side of it. Practise next to a wall.' },
   dancerbig: { name: 'Dancer pose', day: 0, note: 'How high the foot goes depends on your build, so only the time counts. A towel around the foot is fine.' },
@@ -107,14 +135,14 @@ Object.assign(QUESTS, {
   row30: { name: '5 km row', day: 1, note: 'The target is 30 minutes without stopping, which is 5 km at an easy 3:00 per 500 m. Keep the stroke rate low, around 18 to 24, and stop if your lower back hurts.' },
 });
 const KIDS = {}; for (const id in TREE) for (const p of TREE[id][3]) (KIDS[p] ||= []).push(id);
-const SHORT = { floorpress: 'Floor press', pushdown: 'Pushdown', bench: 'Bench', dbpress: 'Shoulder press', lateral: 'Lateral raise', dbrow: 'Row', curl: 'Curl', pulldown: 'Pulldown', gobletsquat: 'Goblet squat', legpress: 'Leg press', backsquat: 'Squat', rdl: 'Romanian deadlift', deadlift: 'Deadlift', hipthrust: 'Hip thrust', carry: 'Carry', loadlunge: 'Lunge', squatpress: 'Squat to press' };
+const SHORT = { floorpress: 'Floor press', pushdown: 'Pushdown', bench: 'Bench', dbpress: 'Shoulder press', lateral: 'Lateral raise', dbrow: 'Row', curl: 'Curl', splitsquat: 'Split squat', pulldown: 'Pulldown', gobletsquat: 'Goblet squat', legpress: 'Leg press', backsquat: 'Squat', rdl: 'Romanian deadlift', deadlift: 'Deadlift', hipthrust: 'Hip thrust', carry: 'Carry', loadlunge: 'Lunge', squatpress: 'Squat to press', sledpush: 'Sled push', sledpull: 'Sled pull', cablepull: 'Heavy rope pull', skirope: 'Rope pulldown' };
 
 // Distance steps count from the Lifts page, under these names.
-const TIMED = { run: 'Run', bike: 'Cycle', rower: 'Rowing machine' };
+const TIMED = { run: 'Run', bike: 'Cycle', rower: 'Rowing machine', row1k: 'Rowing machine', runkm: 'Run' };
 const emptyBar = (ex, lb = imperial()) => !ex.bar ? 0 : lb ? 45 / 2.2046226 : 20;
 // The nearest weight that exists, in kg.
 function roundLoad(ex, kg, lb = imperial()) {
-  const one = ex.hold === 'each' || ex.hold === 'one', step = lb ? (one ? 2.5 : 5) : one ? 1 : 2.5, k = lb ? 2.2046226 : 1, min = emptyBar(ex, lb) * k || step;
+  const one = ex.hold === 'each' || ex.hold === 'one', step = lb ? (one ? 2.5 : 5) : one || ex.sled ? 1 : 2.5, k = lb ? 2.2046226 : 1, min = emptyBar(ex, lb) * k || step;
   return Math.max(min, Math.round(kg * k / step) * step) / k;
 }
 // Weight target in kg, rounded to a size that exists, or null until body weight is entered.
@@ -125,4 +153,4 @@ function loadGoal(id, s = settings()) {
   // Early sessions may be logged under the lower targets the app once offered, about 0.6 of these. They keep counting.
   return roundLoad(ex, s.bw * w * (s.scale === 'low' ? .6 : 1), s.units === 'imperial');
 }
-const nodeName = id => { const o = TREE[id][4], kg = loadGoal(id); return standIn(id) && !mastered(id) ? `${exOf(id).name} (for ${rawEx(id).name.toLowerCase()})` : QUESTS[id]?.name || o?.name || (o && treeOf(id) !== 'power' ? `${SHORT[o.ex]}${o.race ? ` ${exOf(id).sets}\u00a0×\u00a0${TREE[id][0]}${exOf(id).unit === 'sec' ? '\u00a0sec' : ''},` : ''} ${kg ? showW(kg) + '\u00a0' + uW() : o.w + '× body'}` : EX[id].name); };
+const nodeName = id => { const o = TREE[id][4], kg = loadGoal(id); return standIn(id) && !mastered(id) ? `${exOf(id).name} (for ${rawEx(id).name.toLowerCase()})` : QUESTS[id]?.name || o?.name || (o && treeOf(id) !== 'power' ? `${SHORT[o.ex]}${o.race ? ` ${exOf(id).sets}\u00a0×\u00a0${TREE[id][0]}${{ sec: '\u00a0sec', m: '\u00a0m' }[exOf(id).unit] || ''},` : ''} ${kg ? showW(kg) + '\u00a0' + uW() : o.w + '× body'}` : EX[id].name); };

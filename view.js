@@ -8,17 +8,17 @@ const WIDE = {
   hang: [20, 5], negpull: [21, 5, 35], pullup: [21, 5, 35], c2b: [23, 5, 35], kneeraise: [20, 5], legraise: [20, 4], tucklever: [18, 5], lever: [18, 4], bardip: [20, 5, 20], negmu: [20, 5, 25], muscleup: [20, 5, 25], lsit: [18, 4, 5], hollow: [10, 4],
   boxpike: [17, 8], wallwalk: [17, 6], wallhold: [17, 5], toepull: [17, 5], handstand: [16, 4], wristprep: [13, 9, 0],
   walldog: [15, 9], aswitch: [14, 6], fastsquat: [11, 13, 10, 28], stick: [16, 10], pogo: [15, 8], squatjump: [16, 10], broadjump: [16, 10], tuckjump: [15, 9], splitjump: [16, 8], onehop: [15, 5], fastpush: [20, 7, 45], pushoff: [22, 7, 48],
-  broadburpee: [16, 8, 30, 25], carry: [21, 6, 5], loadlunge: [4, 8], squatpress: [5, 16, 20, 34], ski: [13, 9, 15],
+  broadburpee: [16, 8, 30, 25], carry: [21, 6, 5], loadlunge: [4, 8], squatpress: [5, 16, 20, 34], ski: [13, 9, 15], ski1k: [13, 9, 15], row1k: [7, 8, 15, 15], sledpush: [15, 8, 20], sledpull: [6, 10, 20], cablepull: [6, 10, 20], onelegbridge: [19, 10, 40], sideleg: [10, 5], splitsquat: [20, 7], skirope: [13, 9, 15],
   hiphinge: [15, 9, 60], legswings: [15, 6, 60], anklerocks: [15, 8, 60], armcircles: [15, 7], scappush: [16, 8], easyhang: [20, 6],
   sunsal: [15, 7], halfsun: [13, 7], chairpose: [14, 8], warrior3: [13, 4], quadstand: [14, 5], dancer: [14, 5], crow: [15, 9, 25, 35], crowlift: [15, 9, 25, 35], figfour: [9, 7, 15, 35], pigeon: [13, 6, 20, 60],
   bench: [27, 17, 60, 15], floorpress: [22, 14, 50, 10], dbpress: [18, 11, 55], pulldown: [29, 13, 55], cablerow: [6, 9, 15], bandrow: [8, 6, 15], curl: [16, 10, 0], pushdown: [7, 10, 0], dbrow: [15, 10, 15], rdl: [13, 10, 0], deadlift: [18, 10, 0, 12], legpress: [20, 13, 10, 25], rower: [7, 8, 15, 15], bike: [16, 7, 15, 5], stepup: [15, 8], blockfold: [12, 8],
 };
-const SIDE_ON = ['sideplank', 'flaglean', 'tuckflag', 'onelegflag', 'straddleflag', 'flag'];   // chest faces the side camera
+const SIDE_ON = ['sideplank', 'sideleg', 'flaglean', 'tuckflag', 'onelegflag', 'straddleflag', 'flag'];   // chest faces the side camera
 const REACH = { pancake: [[40, 40], [66, 66]], halfstraddle: [[50, 50], [40, 40]], sidepulse: [[44, 44], [42, 42]], sideflow: [[46, 46], [20, 20]], sidecrow: [[45, 45], [45, 45]], yogisquat: [[20, 20], [20, 20]], seatedtwist: [[14, 14], [14, 4]], pullapart: [[34, 34], [16, 16]], straddle: [[14, 14], [58, 58]], butterfly: [[12, 12], [16, 16]], cossack: [[20, 20], [20, 20]], sideblock: [[10, 10], [10, 10]], sidesplit: [[14, 14], [0, 0]] };   // front poses: how far forward the hands are
 const AHEAD = { straddle: 42, pancake: 42, halfstraddle: 34, sideflow: [0, 42], butterfly: 22, seatedtwist: 20 };                                                    // front poses: how far forward the feet are
 const OUT = ['warrior2', 'treepose', 'yogisquat', 'seatedtwist'];                                    // front poses: knees point out to the sides
 const PAIRED = ['lsit', 'blockfold', 'splitblock', 'splithigh'];                                                // one block on each side
-const DEEP = { bench: 13, hipthrust: 34, bike: 5, treadmill: 24, rower: 7, sideblock: 14, blockbridge: 10, stepup: 19, inclinepush: 24, boxpike: 24 };
+const DEEP = { bench: 13, hipthrust: 34, bike: 5, treadmill: 24, rower: 7, row1k: 7, hill: 24, sideblock: 14, blockbridge: 10, stepup: 19, splitsquat: 19, inclinepush: 24, boxpike: 24 };
 const PITCH = 15 * Math.PI / 180, CP = Math.cos(PITCH), SP = Math.sin(PITCH);
 let CY, SY;   // where the camera stands: 52 degrees is the front corner, 90 is straight in front
 const aim = deg => { CY = Math.cos(rad(deg)); SY = Math.sin(rad(deg)); };
@@ -86,6 +86,7 @@ function cornerInner(ex, t, deg = 52) {
   if (kind === 'bar') for (const s of [-1, 1]) back.push(`<path class="post" d="${line([x, y, 44 * s], [x, 160, 44 * s])}"/>`);
   if (kind === 'bar') put(depth(m) + 1.5, rod([x, y, 0], 44, 'rail'), x);
   if (kind === 'pole') put(depth([x, 90, 0]) - 30, `<path class="pole" d="${line([x, -40, 0], [x, 160, 0])}"/>`, x);
+  if (kind === 'sled') { for (const s of [-1, 1]) put(depth([x, y, 15 * s]), `<path class="post" d="${line([x, y, 15 * s], [x, 146, 15 * s])}"/>`, x); back.push(block(x - 8, x + 46, 146, -24, 24) + block(x + 8, x + 34, 124, -14, 14)); }
   if (kind === 'box') { const z = DEEP[ex.id] || 18; mine = { x, svg: PAIRED.includes(ex.id) ? block(x, x + w, y, -24, -10) + block(x, x + w, y, 10, 24) : ex.id === 'bike' ? `<path class="pole" d="${line([x + 7, y, 0], [x + 7, 160, 0])}"/>` + block(x - 6, x + 20, y, -7, 7).split('<path').slice(0, 2).join('<path') + `<path class="post" d="${line([x + 7, 150, 0], [160, 150, 0], [160, 74, 0])}"/>` + rod([160, 74, 0], 18, 'post') : block(x, x + w, y, -z, z) }; }
   parts.sort((p, q) => p.d - q.d);
   const g = film([(b.hip[0] + b.neck[0] + b.legs[0].end[0]) / 3, 161, 0]), draw = l => l.map(p => p.svg).join('');

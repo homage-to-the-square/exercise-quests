@@ -38,7 +38,7 @@ function figureInner(ex, t, kit) {
   const cable = ex.cable ? `<path class="cable" d="M${P(hand(0))}L${P(ex.cable)}"/>` : '';
   const H = o.H.toFixed(1), front = o.k[0] < 0;   // front view: arms go behind the head
   const [kind, x, y, w] = ex.prop || [];
-  const prop = { wall: `<rect class="wall" x="${x}" y="-60" width="12" height="221"/>`, box: `<rect class="wall" x="${x}" y="${y}" width="${w}" height="${161 - y}" rx="3"/>`, bar: `<path class="post" d="M${x} ${y}V160"/><circle class="grip" cx="${x}" cy="${y}" r="5"/>`, pole: `<path class="pole" d="M${x} -40V160"/>` }[kind] || '';
+  const prop = { wall: `<rect class="wall" x="${x}" y="-60" width="12" height="221"/>`, box: `<rect class="wall" x="${x}" y="${y}" width="${w}" height="${161 - y}" rx="3"/>`, bar: `<path class="post" d="M${x} ${y}V160"/><circle class="grip" cx="${x}" cy="${y}" r="5"/>`, pole: `<path class="pole" d="M${x} -40V160"/>`, sled: `<path class="post" d="M${x} ${y}V146"/><rect class="wall" x="${x - 8}" y="146" width="54" height="15" rx="3"/><rect class="wall" x="${x + 8}" y="124" width="26" height="24" rx="3"/>` }[kind] || '';
   return `${prop}<ellipse class="shade" cx="${n(kind === 'bar' || kind === 'pole' ? 122 : (o.h[0] + neck[0] + o.f[0][0]) / 3)}" cy="162" rx="58" ry="4"/>` +
     cable + arm(1) + leg(1) + `<path class="top" d="M${P(o.h)}Q${P(mid)} ${P(neck)}"/>` + leg(0) + (front ? arm(0) : '') +
     `<g transform="translate(${P(head)})rotate(${H})"><circle class="face" r="12"/><path class="hair" d="M-12 0A12 12 0 0 1 11 -5L-11 -1Z"/><path class="band" d="M-11.6 -1.5L11.4 -4"/></g>` + (front ? '' : arm(0)) + gear();

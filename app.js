@@ -47,10 +47,11 @@ let H;   // rebuilt whenever data changes
 function index() {
   kept = quick = null;
   const days = {};
+  // Race rounds were once saved in minutes, ten to a round.
   for (const { day, key, d } of Store.all()) {
     if (day === 'profile') continue;
     const r = days[day] ||= { q: {}, l: {} };
-    if (key.startsWith('q:')) { if (d.done && EX[key.slice(2)]) r.q[key.slice(2)] = d; } else if (key.startsWith('l:')) { if (goodSets(d)) r.l[key.slice(2)] = d; } else if (key.startsWith('c:')) (r.checkin ||= {})[key.slice(2)] = d.v; else r[key] = d;
+    if (key.startsWith('q:')) { if (d.done && EX[key.slice(2)]) r.q[key.slice(2)] = key === 'q:racemix' && (d.secs ? d.secs < d.target * 300 : d.target > 8) ? { ...d, target: Math.max(.5, Math.round(d.target / 5) / 2) } : d; } else if (key.startsWith('l:')) { if (goodSets(d)) r.l[key.slice(2)] = d; } else if (key.startsWith('c:')) (r.checkin ||= {})[key.slice(2)] = d.v; else r[key] = d;
   }
   let xp = 0, quests = 0, perfect = 0;
   for (const r of Object.values(days)) {
@@ -71,28 +72,33 @@ function rng(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.cha
 // Target = what you did last time, nudged by how it felt. Goal moves climb after every solid session, up to the step's target.
 // Long runs and rides: once a week the longest one grows a little, and the others stay easy. After two weeks without a long one
 // it repeats instead, and after a month off it restarts shorter. Null while sessions are short.
+// It counts in minutes, so runs by distance use their usual pace.
+const mins = (ex, n) => ex.unit === 'km' ? n * ex.pace / 60 : n;
 function longGoal(ex, day, grow) {
-  const all = Object.keys(H.days).filter(d => d < day).sort().map(d => ({ d, q: H.days[d].q[ex.id] })).filter(x => x.q && !x.q.light), end = all[all.length - 1]?.d;
+  const all = Object.keys(H.days).filter(d => d < day).sort().map(d => ({ d, q: H.days[d].q[ex.id] })).filter(x => x.q && !x.q.light).map(x => ({ d: x.d, q: { ...x.q, target: mins(ex, x.q.target) } })), end = all[all.length - 1]?.d;
   if (!end) return null;
   const off = end < shift(day, -30), from = shift(off ? end : day, -30), logs = all.filter(x => x.d >= from), rated = logs.filter(x => x.q.feel), best = Math.max(...(rated.length ? rated : logs).map(x => x.q.target));
-  if (best < 20) return null;
+  if (best < (ex.unit === 'km' ? 19 : 20)) return null;   // 3 km is a long run too
   if (off) return best * .6;
-  const longs = logs.filter(x => x.q.target >= best * .85 || x.q.feel === 'hard' && x.q.target > best * .6 + .5), last = longs.map(x => x.d).sort().pop();
+  const longs = logs.filter(x => x.q.target >= best * .85 || x.q.feel === 'hard' && x.q.target > best * .6 + Math.max(.5, mins(ex, ex.step) * .6)), last = longs.map(x => x.d).sort().pop();
   if (last > shift(day, -7)) return best * .6;
-  // Runs and mixed sessions share the long days: at least three days between a long one of each.
-  const twin = { run: 'racemix', racemix: 'run' }[ex.id], near = twin ? Object.keys(H.days).filter(d => d > shift(day, -30) && d < day && H.days[d].q[twin] && !H.days[d].q[twin].light).map(d => [d, H.days[d].q[twin].target]) : [], top = Math.max(20, ...near.map(x => x[1] * .85));
+  // Runs, by time or distance, and mixed sessions share the long days: at least three days between a long one of each.
+  const twins = { run: ['runkm', 'racemix'], runkm: ['run', 'racemix'], racemix: ['run', 'runkm'] }[ex.id] || [], near = twins.flatMap(twin => Object.keys(H.days).filter(d => d > shift(day, -30) && d < day && H.days[d].q[twin] && !H.days[d].q[twin].light).map(d => [d, mins(EX[twin], H.days[d].q[twin].target)])), top = Math.max(20, ...near.map(x => x[1] * .85));
   if (near.some(([d, n]) => d > shift(day, -4) && n >= top)) return best * .6;
   const feel = H.days[last].q[ex.id].feel;
-  return feel === 'hard' ? best * .9 : last < shift(day, -14) || !(grow || feel === 'easy') ? best : best * (best >= 90 ? Math.min(ex.grow, 1.1) : ex.grow);
+  return feel === 'hard' ? Math.min(best * .9, ex.unit === 'km' ? best - mins(ex, ex.step) : Infinity) : last < shift(day, -14) || !(grow || feel === 'easy') ? best : Math.max(ex.unit === 'km' ? best + mins(ex, ex.step) : 0, best * (best >= 90 ? Math.min(ex.grow, 1.1) : ex.grow));
 }
 function target(ex, day, light) {
+  if (ex.fixed) return ex.base[0];
   const s = settings(), last = Object.keys(H.days).filter(d => d < day && H.days[d].q[ex.id]?.feel && !H.days[d].q[ex.id].light).sort().pop(), q = last && H.days[last].q[ex.id];
   const next = wanted(ex.id), cap = next ? goalN(next[1]) : ex.power && ex.top;
   let t = q ? q.target + ({ easy: ex.step * (cap ? 2 : 1), hard: QUESTS[ex.id]?.flat ? 0 : -ex.step }[q.feel] ?? (cap ? ex.step : 0)) : ex.base[s.level - 1];
+  if (!q && ex.id === 'runkm') t = Math.max(t, ...Object.keys(H.days).filter(d => d < day && d > shift(day, -30)).map(d => H.days[d].q.run).filter(r => r?.feel && r.feel !== 'hard').map(r => r.target * .6 / mins(ex, 1)));   // runs by time count as a start
   if (cap && ex.load) { if (!ex.far) t = cap; } else if (q?.w) t = q.target;    // with a weight logged, the weight moves instead of the reps. Long sets (far) build up to the target first
   if (ex.far && last < shift(day, -28) || ex.power && q && easeBack(ex, last, day)) t = q.target * .6;                     // jumps and long loaded sets restart smaller after a month off
-  if (ex.grow) t = longGoal(ex, day, cap) || t;
+  if (ex.grow) t = longGoal(ex, day, cap) / mins(ex, 1) || t;
   t = Math.min(cap || ex.top || ex.base[2] * 3, t) * (light ? .7 : 1);
+  if (ex.unit === 'km') return Math.max(.5, Math.round(t * 2) / 2);
   return Math.max(1, ex.unit === 'sec' && ex.step >= 5 ? Math.max(5, Math.round(t / 5) * 5) : Math.round(t));
 }
 // Home or gym is remembered per day; a day you never set follows your latest choice.
@@ -128,7 +134,7 @@ function gymLate(day) {
   const isLate = own => { let last = -Infinity; for (const d of past) if (d % 2 === own || d - last >= 4) last = d; return n % 2 !== own && n - last >= 4; }, by = [0, 1].map(isLate);
   return Object.keys(QUESTS).filter(g => goalOn(g) && !QUESTS[g].power && by[QUESTS[g].day]);
 }
-const RUNS = ['walkrun', 'run', 'racemix'];
+const RUNS = ['walkrun', 'run', 'runkm', 'racemix'];
 function makePlan(day, keep = [], salt = '') {
   const s = settings(), place = placeOf(day), count = perDay(), ids = [...keep], subs = powerSubs(), extra = id => EX[id].power || subs.includes(id), usual = () => ids.filter(i => !extra(i)), room = () => usual().length < (isRest(day) ? 2 : count), racing = s.goals.some(g => QUESTS[g]?.lead);   // with a race on, one run a day is enough
   const add = (id, tired) => { if (id && room() && !ids.includes(id) && allowed(EX[id], place) && (tired === true || rested(id, day)) && !(racing && RUNS.includes(id) && ids.some(i => RUNS.includes(i)))) { ids.push(id); return true; } };
@@ -145,7 +151,7 @@ function makePlan(day, keep = [], salt = '') {
     // A gym day gives just over half its quests to weights: strength questlines first, then movement types not covered yet.
     if (place === 'gym') {
       const race = todays.some(g => QUESTS[g].lead), lifts = Math.ceil(count / 2) - (race ? 1 : 0), full = () => ids.filter(i => EX[i].load).length >= lifts, pats = ['legs', 'pull', 'push'], order = [...(lifts < 3 ? pats.map((_, i) => pats[(n + i) % 3]) : pats), 'arms'];
-      todays.forEach((g, i) => { if (treeOf(g) === 'strength') { served.add(moves[i]); if (!full()) moves[i].some(add); } });
+      todays.forEach((g, i) => { if (lifting(g)) { served.add(moves[i]); if (!full()) moves[i].some(add); } });
       // A race questline fills the weight places with its own steps, and gives up one of them so its run and a machine both fit.
       todays.forEach((g, i) => { if (QUESTS[g].lead) { const own = questSteps(g).filter(id => moves[i].includes(id) && EX[id].load); own.forEach((_, j) => { if (!full()) add(own[(j + turn) % own.length]); }); } });
       for (const p of [...order.filter(p => !ids.some(i => EX[i].pat === p)), ...order]) if (!full()) ranked(p, day, salt).some(e => add(e.id));
@@ -182,8 +188,8 @@ function replan(day) { const p = H.days[day]?.plan, left = p && plan(day).ids.so
 function plan(day) { const p = H.days[day]?.plan; return p ? { ...p, ids: p.ids.filter(i => EX[i]) } : makePlan(day, Object.keys(H.days[day]?.q || {})); }
 const goal = (ex, day) => target(ex, day, plan(day).light);
 const rounds = ex => ex.sets * (ex.side ? 2 : 1);
-const fmt = (ex, n) => (ex.sets > 1 ? ex.sets + ' × ' : '') + n + ({ reps: ' reps', sec: ' sec', min: ' min' }[ex.unit]) + (ex.side ? ' each side' : '');
-const seconds = (ex, n) => rounds(ex) * n * ({ reps: ex.pace || (ex.sp > 3 ? ex.sp : 3), sec: 1, min: 60 }[ex.unit]);
+const fmt = (ex, n) => (ex.sets > 1 ? ex.sets + ' × ' : '') + n.toLocaleString('en') + ({ reps: ' reps', sec: ' sec', min: ' min', m: ' m', km: ' km' }[ex.unit]) + inMiles(ex, n) + (ex.side ? ' each side' : '');
+const seconds = (ex, n) => rounds(ex) * n * ({ reps: ex.pace || (ex.sp > 3 ? ex.sp : 3), m: ex.pace, km: ex.pace, sec: 1, min: 60 }[ex.unit]);
 
 // Whole-session estimate: work, rests between sets, and getting into position.
 const session = (ex, n) => seconds(ex, n) + (ex.sets - 1) * (ex.rest || 25) + (ex.side ? ex.sets * 8 : 0) + 20;
@@ -194,7 +200,7 @@ function weightGoal(ex, day) {
   if (!q) return null;
   if (ex.far && !Object.keys(H.days).some(d => d < day && d >= shift(day, -28) && H.days[d].q[ex.id]?.w)) return Math.max(ex.inc, q.w * .75);
   const inc = imperial() ? ex.inc * 2 / 2.2046226 : ex.inc, next = wanted(ex.id), full = x => !next || x?.target >= goalN(next[1]);
-  return Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
+  return (ex.fixed && H.days[day]?.plan?.light ? .7 : 1) * Math.max(inc, Math.min(q.w, emptyBar(ex)), q.w + ({ easy: full(q) ? inc : 0, hard: -inc, right: logs[0] && Math.abs(logs[0].w - q.w) < .05 && logs[0].feel === 'right' && full(q) && full(logs[0]) ? inc : 0 }[q.feel] || 0));
 }
 function complete(day, id, feel, n, w) {
   const before = H.level, xp = H.xp, had = H.mastered, was = H.days[day]?.q[id];
@@ -211,7 +217,7 @@ function complete(day, id, feel, n, w) {
 // Celebrate a milestone this exercise has just reached.
 function cheer(had, ex, level) {
   // Two trees can share an exercise: name the step from a questline that is on, then the one asking for more.
-  const on = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), got = [...H.mastered].filter(i => !had.has(i) && exOf(i) === ex).sort((a, b) => on.has(a) - on.has(b) || (ex.load ? 0 : TREE[a][0] - TREE[b][0])).pop(); if (!got) return false;
+  const exs = [].concat(ex), on = new Set(Object.keys(QUESTS).filter(goalOn).flatMap(path)), got = [...H.mastered].filter(i => !had.has(i) && exs.includes(exOf(i))).sort((a, b) => on.has(a) - on.has(b) || (exOf(a).load ? 0 : TREE[a][0] - TREE[b][0])).pop(); if (!got) return false;
   party(); toast((QUESTS[got] ? QUESTS[got].done || `${QUESTS[got].name} questline complete!` : `${nodeName(got)} mastered!`) + (H.earned.includes(got) ? ` +${stepXP(got)} XP` : '') + (H.level > level ? `. Level ${H.level}!` : '')); return true;
 }
 function undo(day, id) { Store.put(day, 'q:' + id, { done: false }); toast('Marked as not done'); }
@@ -320,7 +326,7 @@ function viewSetup() {
     <fieldset><legend>Starting level, for moves you have not done yet</legend>${picks('level', [[1, 'New to this'], [2, 'Fairly active'], [3, 'Fit']], s.level)}</fieldset>
     <fieldset><legend>Rest days</legend>${picks('rest', ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => [i, d]), s.rest, 'checkbox')}</fieldset></div><div class="fields">
     <fieldset><legend>Home inventory</legend><small>Tick what you have. Home quests only use these.</small>${picks('home', HOME_GEAR.map(g => [g, GEAR[g]]), s.home, 'checkbox')}</fieldset>
-    <fieldset><legend>My gym also has</legend><small>Machines, weights, mats, a bar and benches are assumed.</small>${picks('gym', [['pole', GEAR.pole]], s.gym, 'checkbox')}</fieldset>
+    <fieldset><legend>My gym also has</legend><small>Machines, weights, mats, a bar and benches are assumed.</small>${picks('gym', [['pole', GEAR.pole], ['sled', GEAR.sled], ['skierg', GEAR.skierg]], s.gym, 'checkbox')}</fieldset>
     <fieldset><legend>Go easy on</legend>${picks('avoid', [['knees', 'Knees'], ['wrists', 'Wrists'], ['shoulders', 'Shoulders'], ['back', 'Lower back'], ['impact', 'No jumping']], s.avoid, 'checkbox')}</fieldset>
     <fieldset><legend>Also track</legend><small>Toe reach and waist appear when you start a split or visible abs questline, and broad jump with the power questline.</small>${picks('track', [['weight', 'Body weight']], s.track, 'checkbox')}</fieldset>
     <fieldset><legend>Units</legend>${picks('units', [['imperial', 'lb and in'], ['metric', 'kg and cm']], s.units)}</fieldset>
@@ -343,19 +349,20 @@ function openPlayer(id) {
 }
 const clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s;
 // The quest in words, for the top of the player and its instructions.
-const inWords = (ex, n, kg) => `${ex.sets} set${ex.sets > 1 ? 's' : ''} of ${n} ${{ reps: 'rep', sec: 'second', min: 'minute' }[ex.unit]}${n === 1 ? '' : 's'}${ex.side ? ' on each side' : ''}${withW(ex, kg)}`;
+const inMiles = (ex, n) => ex.unit === 'km' && imperial() ? ` (${(n / 1.609344).toFixed(1)} miles)` : '';
+const inWords = (ex, n, kg) => `${ex.sets} set${ex.sets > 1 ? 's' : ''} of ${n.toLocaleString('en')} ${{ reps: 'rep', sec: 'second', min: 'minute', m: 'metre', km: 'kilometre' }[ex.unit]}${n === 1 ? '' : 's'}${inMiles(ex, n)}${ex.side ? ' on each side' : ''}${withW(ex, kg)}`;
 const howMany = (ex, n, kg) => { const r = ex.rest || 25; return `Do ${inWords(ex, n, kg)}.${ex.side && ex.sets > 1 ? ' Left and then right counts as one set.' : ''}${ex.sets > 1 ? ` Rest ${r < 90 || r % 30 ? r + ' seconds' : r / 60 + ' minutes'} between sets.` : ''}`; };
 function drawPlayer(full) {
-  const { ex, n, round, phase } = P, R = rounds(ex), timed = ex.unit !== 'reps', side = ex.side ? (round % 2 ? ', right side' : ', left side') : '', set = `et ${Math.min(ex.side ? (round >> 1) + 1 : round + 1, ex.sets)} of ${ex.sets}${side}`, nd = Math.abs(ex.step);
+  const { ex, n, round, phase } = P, R = rounds(ex), timed = ['sec', 'min'].includes(ex.unit), side = ex.side ? (round % 2 ? ', right side' : ', left side') : '', set = `et ${Math.min(ex.side ? (round >> 1) + 1 : round + 1, ex.sets)} of ${ex.sets}${side}`, nd = Math.abs(ex.step);
   const secs = ex.unit === 'min' ? n * 60 : n;
   const hint = P.kg ? withW(ex, P.kg) : `. ${ex.pick || 'Pick a weight you could lift about 12 times'}`;
   const label = 'S' + set, done = H.days[P.day]?.q[ex.id];
   const body = {
-    ready: `<p>${label}</p><div class="count">${timed ? clock(secs) : n}</div><p>${timed ? (secs >= 60 ? 'minutes' : 'seconds') + (ex.load ? hint : '') : ex.load ? `reps${hint}` : 'reps, at your own pace'}</p>${round ? '' : `<div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>`}<button class="go big" data-p="${timed ? 'start' : 'setdone'}">${timed ? 'Start timer' : 'Set done'}</button>`,
+    ready: `<p>${label}</p><div class="count">${timed ? clock(secs) : n.toLocaleString('en')}</div><p>${timed ? (secs >= 60 ? 'minutes' : 'seconds') + (ex.load ? hint : '') : ex.unit === 'km' ? `km${inMiles(ex, n)}` : ex.unit === 'm' ? `metres${ex.load ? hint : ''}` : ex.load ? `reps${hint}` : 'reps, at your own pace'}</p>${round ? '' : `<div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>`}<button class="go big" data-p="${timed ? 'start' : 'setdone'}">${timed ? 'Start timer' : 'Set done'}</button>`,
     lead: `<p>${label}</p><div class="count" data-count></div><p>Get into position</p><button data-p="stop">Cancel</button>`,
     work: `<p>${label}</p><div class="count" data-count></div><p>Keep breathing</p><div class="row"><button data-p="pause">${P.left ? 'Resume' : 'Pause'}</button><button data-p="setdone">Finish set</button></div>`,
     rest: `<p>Up next: s${set}</p><div class="count" data-count></div><p>${ex.side && round % 2 ? 'Change sides' : 'Rest'}</p><button class="go" data-p="skip">Skip rest</button>`,
-    finish: `<h2>Quest done ✓</h2><h3>How did that feel?</h3><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n} ${{ reps: 'reps', sec: 'sec', min: 'min' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div><button class="plain" data-p="back">Back to quests without rating</button>`,
+    finish: `<h2>Quest done ✓</h2><h3>How did that feel?</h3><div class="row"><button data-adj="${-nd}" aria-label="Less">− ${nd}</button><b>${n.toLocaleString('en')} ${{ reps: 'reps', sec: 'sec', min: 'min', m: 'm', km: 'km' }[ex.unit]} per set</b><button data-adj="${nd}" aria-label="More">+ ${nd}</button></div>${ex.load ? `<label>Weight used, ${uW()}${ex.hold === 'each' ? ' per dumbbell' : ['plate', 'back', 'hip'].includes(ex.hold) ? ', bar included' : ex.sled ? ', sled included' : ''}<input id="qw" type="number" inputmode="decimal" min="0" step="any" value="${showW(P.kg)}"></label>` : ''}<p class="soft">Adjust to what you managed in every set. This sets your next target.</p><div class="row"><button data-feel="easy">Too easy</button><button class="go" data-feel="right">About right</button><button data-feel="hard">Too hard</button></div><button class="plain" data-p="back">Back to quests without rating</button>`,
   }[phase];
   const work = `${body}${R > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: R }, (_, i) => `<i class="${i < round ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
   dlg.classList.toggle('busy', P.phase !== 'ready' || P.round > 0);
@@ -379,7 +386,7 @@ function tick() {
   else if (P.phase === 'work') setDone();
   else afterRest();
 }
-function afterRest() { clearInterval(ticker); if (P.ex.unit === 'reps') { P.phase = 'ready'; drawPlayer(); } else run('lead', 3); }
+function afterRest() { clearInterval(ticker); if (['reps', 'm', 'km'].includes(P.ex.unit)) { P.phase = 'ready'; drawPlayer(); } else run('lead', 3); }
 function setDone() { clearInterval(ticker); P.left = null; P.round++; if (P.round >= rounds(P.ex)) { P.phase = 'finish'; const { day, ex, n, kg } = P; if (!H.days[day]?.q[ex.id]) complete(day, ex.id, null, n, kg); drawPlayer(); } else run('rest', P.ex.side && P.round % 2 ? 8 : P.ex.rest || 25); }
 function stopPlayer() { clearInterval(ticker); P = W = null; lock?.release?.().catch(() => {}); lock = null; dlg.innerHTML = ''; document.body.append($('#toast') || toastEl); render(); }
 // After the last set: save the rating, or without one any changes to a quest that has none yet, and show the finished quest on Today.
@@ -398,7 +405,7 @@ dlg.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (b?.dataset.w === 'ask') return askDeny(b.dataset.id); if (b?.dataset.w === 'deny') return denyClick(b); if (b?.dataset.w === 'allow') { allow(b.dataset.id); document.body.append(toastEl); dlg.close(); return toast(`${EX[b.dataset.id].name} is back`); }
   if (b?.dataset.w === 'cancel') { document.body.append(toastEl); return dlg.close(); }
   if (b?.dataset.w) return warmClick(b.dataset.w); if (!b || !P) return;
-  if (b.dataset.adj) { P.n = Math.max(1, P.n + +b.dataset.adj); return drawPlayer(); }
+  if (b.dataset.adj) { P.n = Math.max(P.ex.unit === 'km' ? .5 : 1, P.n + +b.dataset.adj); return drawPlayer(); }
   if (b.dataset.feel) return finishQuest(b.dataset.feel);
   switch (b.dataset.p) {
     case 'back': return finishQuest();
